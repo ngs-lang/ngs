@@ -39,6 +39,8 @@
 #include <unistd.h>
 // SOCKET(2), ...
 #include <sys/socket.h>
+// INET_PTON(3)
+#include <arpa/inet.h>
 
 // DIR
 #include <dirent.h>
@@ -2131,6 +2133,19 @@ METHOD_RESULT native_c_sockaddr_un_str METHOD_PARAMS {
 	METHOD_RETURN(ret);
 };
 METHOD_RESULT native_c_sockaddr_in METHOD_PARAMS {METHOD_RETURN(make_sockaddr_in()); };
+
+METHOD_RESULT native_c_sockaddr_in_str_int METHOD_PARAMS {
+	VALUE ret;
+	struct in_addr addr;
+	if(inet_pton(AF_INET, obj_to_cstring(argv[0]), &addr) != 1) {
+		METHOD_RETURN(MAKE_NULL);
+	}
+	ret = make_sockaddr_in();
+	GET_SOCKADDR_IN(ret).sin_family = AF_INET;
+	GET_SOCKADDR_IN(ret).sin_port = htons((uint16_t) GET_INT(argv[1]));
+	GET_SOCKADDR_IN(ret).sin_addr = addr;
+	METHOD_RETURN(ret);
+}
 METHOD_RESULT native_c_bind_Int_sockaddr_un METHOD_PARAMS {
 	int ret = bind(GET_INT(argv[0]), (struct sockaddr *) &GET_SOCKADDR_UN(argv[1]), sizeof(GET_SOCKADDR_UN(argv[1])));
 	METHOD_RETURN(MAKE_INT(ret));
@@ -3248,6 +3263,11 @@ void vm_init(VM *vm, int argc, char **argv) {
 	// sockets - functions
 	register_global_func(vm, 0, "c_socket", &native_c_socket, 3, "domain", vm->Int, "type", vm->Int, "protocol", vm->Int);
 	register_global_func(vm, 0, "c_sockaddr_un", &native_c_sockaddr_un_str, 1, "path", vm->Str);
+	register_global_func(vm, 0, "c_sockaddr_in", &native_c_sockaddr_in_str_int, 2, "address", vm->Str, "port", vm->Int);
+	_doc(vm, "", "Make c_sockaddr_in with sin_family AF_INET, sin_addr from INET_PTON(3) and sin_port in network byte order. Do not use directly.");
+	_doc(vm, "address", "IPv4 address, passed to INET_PTON(3)");
+	_doc(vm, "port", "Port in host byte order, truncated to 16 bits");
+	_doc(vm, "%RET", "c_sockaddr_in or null if INET_PTON(3) fails");
 	register_global_func(vm, 0, "c_bind", &native_c_bind_Int_sockaddr_un, 2, "socket", vm->Int, "address", vm->c_sockaddr_un);
 	register_global_func(vm, 0, "c_bind", &native_c_bind_Int_sockaddr_in, 2, "socket", vm->Int, "address", vm->c_sockaddr_in);
 	register_global_func(vm, 0, "c_connect", &native_c_connect_Int_sockaddr_un, 2, "socket", vm->Int, "address", vm->c_sockaddr_un);

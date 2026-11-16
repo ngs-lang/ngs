@@ -39,6 +39,7 @@
 * Add `URI`, `URL`, `URN`, `URLPath`, `QueryParams`
 * Add `in(IPNet, IPNet)` - check whether a subnet is within another subnet
 * Add `in(IPNet, Arr)` - check whether a subnet is within one of the given subnets
+* Add `c_sockaddr_in(Str, Int)` and `c_sockaddr_in(IPAddr, Int)` - IPv4 socket address
 * Add `=~(CommandsPipeline, CommandsPipeline)`
 
 ### Fixes and improvements

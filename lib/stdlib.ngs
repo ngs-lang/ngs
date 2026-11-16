@@ -9201,6 +9201,21 @@ section "base64" {
 }
 
 section "Networking" {
+	doc Make IPv4 socket address. Throws InvalidArgument on invalid address or port.
+	doc address - IPv4 address in dotted-decimal notation, without leading zeros in octets
+	doc port - Port, 0 to 65535
+	doc %RET - c_sockaddr_in
+	doc %EX - bind(socket(C_PF_INET, C_SOCK_STREAM), c_sockaddr_in("127.0.0.1", 0))  # 0
+	F c_sockaddr_in(address:Str, port:Int) {
+		# RFC 3986 dec-octet: no leading zeros, which INET_PTON(3) strips on macOS and rejects on glibc
+		validate(address, 'address', /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}\z/)
+		validate(port, 'port', 0...65535)
+		super(address, port)
+	}
+
+	TEST { c_sockaddr_in("010.0.0.1", 80) }.assert(InvalidArgument)
+	TEST { c_sockaddr_in("127.0.0.1", 65536) }.assert(InvalidArgument)
+
 	F myip() {
 		fetch('https://api.myip.com').ip.IPAddr()
 	}

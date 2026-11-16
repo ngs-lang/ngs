@@ -4,7 +4,7 @@ type IPNet(IP)
 
 block _ {
 
-    global init, is_private, in, Str, Int
+    global init, is_private, in, Str, Int, c_sockaddr_in
 
     MAX_IP_INT = ([255] * 4).reduce(0, { A*256 + B })
     
@@ -45,6 +45,13 @@ block _ {
 
         TEST IPAddr(16843009).Int() == 16843009
         TEST { IPAddr(-1) }.assert(InvalidArgument)
+
+        doc Make IPv4 socket address. Throws InvalidArgument on invalid port.
+        doc address - IPv4 address
+        doc port - Port, 0 to 65535
+        doc %RET - c_sockaddr_in
+        doc %EX - bind(socket(C_PF_INET, C_SOCK_STREAM), c_sockaddr_in(IPAddr("127.0.0.1"), 0))  # 0
+        F c_sockaddr_in(address:IPAddr, port:Int) c_sockaddr_in(Str(address), port)
     }
 
     section "IP subnet" {
