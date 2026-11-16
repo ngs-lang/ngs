@@ -2132,8 +2132,22 @@ METHOD_RESULT native_c_sockaddr_un_str METHOD_PARAMS {
 	strncpy(GET_SOCKADDR_UN(ret).sun_path, obj_to_cstring(argv[0]), 100); // TODO: replace 100
 	METHOD_RETURN(ret);
 };
-METHOD_RESULT native_get_field_sockaddr_un_str EXT_METHOD_PARAMS {
+// FieldNotFound for a native "." getter that has a fixed set of fields
+static VALUE make_field_not_found(VM *vm, VALUE container, VALUE key, size_t n, const char *const *available_keys) {
 	VALUE exc, ak;
+	size_t i;
+	exc = make_normal_type_instance(vm->FieldNotFound);
+	set_normal_type_instance_field(exc, make_string("container"), container);
+	set_normal_type_instance_field(exc, make_string("key"), key);
+	ak = make_array(n);
+	for(i = 0; i < n; i++) {
+		ARRAY_ITEMS(ak)[i] = make_string(available_keys[i]);
+	}
+	set_normal_type_instance_field(exc, make_string("available_keys"), ak);
+	return exc;
+}
+METHOD_RESULT native_get_field_sockaddr_un_str EXT_METHOD_PARAMS {
+	static const char *const fields[] = {"sun_family", "sun_path"};
 	char *field = obj_to_cstring(argv[1]);
 	struct sockaddr_un *sa = &GET_SOCKADDR_UN(argv[0]);
 	(void) ctx;
@@ -2144,15 +2158,7 @@ METHOD_RESULT native_get_field_sockaddr_un_str EXT_METHOD_PARAMS {
 		// sun_path is not necessarily NUL-terminated
 		METHOD_RETURN(make_string_of_len(sa->sun_path, strnlen(sa->sun_path, sizeof(sa->sun_path))));
 	}
-
-	exc = make_normal_type_instance(vm->FieldNotFound);
-	set_normal_type_instance_field(exc, make_string("container"), argv[0]);
-	set_normal_type_instance_field(exc, make_string("key"), argv[1]);
-	ak = make_array(2);
-	ARRAY_ITEMS(ak)[0] = make_string("sun_family");
-	ARRAY_ITEMS(ak)[1] = make_string("sun_path");
-	set_normal_type_instance_field(exc, make_string("available_keys"), ak);
-	THROW_EXCEPTION_INSTANCE(exc);
+	THROW_EXCEPTION_INSTANCE(make_field_not_found(vm, argv[0], argv[1], sizeof(fields) / sizeof(fields[0]), fields));
 }
 METHOD_RESULT native_c_sockaddr_in METHOD_PARAMS {METHOD_RETURN(make_sockaddr_in()); };
 
@@ -2167,6 +2173,25 @@ METHOD_RESULT native_c_sockaddr_in_str_int METHOD_PARAMS {
 	GET_SOCKADDR_IN(ret).sin_port = htons((uint16_t) GET_INT(argv[1]));
 	GET_SOCKADDR_IN(ret).sin_addr = addr;
 	METHOD_RETURN(ret);
+}
+METHOD_RESULT native_get_field_sockaddr_in_str EXT_METHOD_PARAMS {
+	static const char *const fields[] = {"sin_family", "sin_port", "sin_addr"};
+	char *field = obj_to_cstring(argv[1]);
+	struct sockaddr_in *sa = &GET_SOCKADDR_IN(argv[0]);
+	(void) ctx;
+	if(!strcmp(field, "sin_family")) {
+		METHOD_RETURN(MAKE_INT(sa->sin_family));
+	}
+	if(!strcmp(field, "sin_port")) {
+		METHOD_RETURN(MAKE_INT(ntohs(sa->sin_port)));
+	}
+	if(!strcmp(field, "sin_addr")) {
+		char buf[INET_ADDRSTRLEN] = "";
+		// Cannot fail: AF_INET is supported and INET_ADDRSTRLEN fits any IPv4 address
+		inet_ntop(AF_INET, &sa->sin_addr, buf, sizeof(buf));
+		METHOD_RETURN(make_string(buf));
+	}
+	THROW_EXCEPTION_INSTANCE(make_field_not_found(vm, argv[0], argv[1], sizeof(fields) / sizeof(fields[0]), fields));
 }
 METHOD_RESULT native_c_bind_Int_sockaddr_un METHOD_PARAMS {
 	int ret = bind(GET_INT(argv[0]), (struct sockaddr *) &GET_SOCKADDR_UN(argv[1]), sizeof(GET_SOCKADDR_UN(argv[1])));
@@ -3162,13 +3187,19 @@ void vm_init(VM *vm, int argc, char **argv) {
 		NULL
 	);
 
-	// c_sockaddr_un. Registered before the NormalTypeInstance getter, so it is tried after it: field access on common types does not pay for it.
+	// c_sockaddr_un, c_sockaddr_in. Registered before the NormalTypeInstance getter, so they are tried after it: field access on common types does not pay for them.
 	register_global_func(vm, 1, ".", &native_get_field_sockaddr_un_str, 2, "obj", vm->c_sockaddr_un, "field", vm->Str);
 	_doc(vm, "", "Get c_sockaddr_un field. Throws FieldNotFound.");
 	_doc(vm, "field", "One of: \"sun_family\", \"sun_path\"");
 	_doc(vm, "%AUTO", "obj.field");
 	_doc(vm, "%RET", "Int for \"sun_family\", Str for \"sun_path\"");
 	_doc(vm, "%EX", "c_sockaddr_un(\"/tmp/my.sock\").sun_path  # \"/tmp/my.sock\"");
+	register_global_func(vm, 1, ".", &native_get_field_sockaddr_in_str, 2, "obj", vm->c_sockaddr_in, "field", vm->Str);
+	_doc(vm, "", "Get c_sockaddr_in field. Throws FieldNotFound.");
+	_doc(vm, "field", "One of: \"sin_family\", \"sin_port\", \"sin_addr\"");
+	_doc(vm, "%AUTO", "obj.field");
+	_doc(vm, "%RET", "Int for \"sin_family\" and \"sin_port\" (host byte order), Str for \"sin_addr\" (dotted-decimal)");
+	_doc(vm, "%EX", "c_sockaddr_in(\"127.0.0.1\", 8080).sin_port  # 8080");
 
 	// BasicType
 	register_global_func(vm, 1, ".",        &native_get_field_bt_str,       2, "obj", vm->BasicType,          "field", vm->Str);

@@ -9215,6 +9215,7 @@ section "Networking" {
 
 	TEST { c_sockaddr_in("010.0.0.1", 80) }.assert(InvalidArgument)
 	TEST { c_sockaddr_in("127.0.0.1", 65536) }.assert(InvalidArgument)
+	TEST a = c_sockaddr_in("127.0.0.1", 8080); [a.sin_family, a.sin_port, a.sin_addr] == [2, 8080, "127.0.0.1"]
 
 	F myip() {
 		fetch('https://api.myip.com').ip.IPAddr()

@@ -41,6 +41,7 @@
 * Add `in(IPNet, Arr)` - check whether a subnet is within one of the given subnets
 * Add `c_sockaddr_in(Str, Int)` and `c_sockaddr_in(IPAddr, Int)` - IPv4 socket address
 * Add `.(c_sockaddr_un, Str)` - `sun_family` and `sun_path` fields
+* Add `.(c_sockaddr_in, Str)` - `sin_family`, `sin_port` and `sin_addr` fields
 * Add `=~(CommandsPipeline, CommandsPipeline)`
 
 ### Fixes and improvements
