@@ -2132,6 +2132,28 @@ METHOD_RESULT native_c_sockaddr_un_str METHOD_PARAMS {
 	strncpy(GET_SOCKADDR_UN(ret).sun_path, obj_to_cstring(argv[0]), 100); // TODO: replace 100
 	METHOD_RETURN(ret);
 };
+METHOD_RESULT native_get_field_sockaddr_un_str EXT_METHOD_PARAMS {
+	VALUE exc, ak;
+	char *field = obj_to_cstring(argv[1]);
+	struct sockaddr_un *sa = &GET_SOCKADDR_UN(argv[0]);
+	(void) ctx;
+	if(!strcmp(field, "sun_family")) {
+		METHOD_RETURN(MAKE_INT(sa->sun_family));
+	}
+	if(!strcmp(field, "sun_path")) {
+		// sun_path is not necessarily NUL-terminated
+		METHOD_RETURN(make_string_of_len(sa->sun_path, strnlen(sa->sun_path, sizeof(sa->sun_path))));
+	}
+
+	exc = make_normal_type_instance(vm->FieldNotFound);
+	set_normal_type_instance_field(exc, make_string("container"), argv[0]);
+	set_normal_type_instance_field(exc, make_string("key"), argv[1]);
+	ak = make_array(2);
+	ARRAY_ITEMS(ak)[0] = make_string("sun_family");
+	ARRAY_ITEMS(ak)[1] = make_string("sun_path");
+	set_normal_type_instance_field(exc, make_string("available_keys"), ak);
+	THROW_EXCEPTION_INSTANCE(exc);
+}
 METHOD_RESULT native_c_sockaddr_in METHOD_PARAMS {METHOD_RETURN(make_sockaddr_in()); };
 
 METHOD_RESULT native_c_sockaddr_in_str_int METHOD_PARAMS {
@@ -3139,6 +3161,14 @@ void vm_init(VM *vm, int argc, char **argv) {
 		"The idea is to store additional information that will not get in your way in cases when you don't care about it.",
 		NULL
 	);
+
+	// c_sockaddr_un. Registered before the NormalTypeInstance getter, so it is tried after it: field access on common types does not pay for it.
+	register_global_func(vm, 1, ".", &native_get_field_sockaddr_un_str, 2, "obj", vm->c_sockaddr_un, "field", vm->Str);
+	_doc(vm, "", "Get c_sockaddr_un field. Throws FieldNotFound.");
+	_doc(vm, "field", "One of: \"sun_family\", \"sun_path\"");
+	_doc(vm, "%AUTO", "obj.field");
+	_doc(vm, "%RET", "Int for \"sun_family\", Str for \"sun_path\"");
+	_doc(vm, "%EX", "c_sockaddr_un(\"/tmp/my.sock\").sun_path  # \"/tmp/my.sock\"");
 
 	// BasicType
 	register_global_func(vm, 1, ".",        &native_get_field_bt_str,       2, "obj", vm->BasicType,          "field", vm->Str);
