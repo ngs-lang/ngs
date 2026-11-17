@@ -2146,6 +2146,14 @@ static VALUE make_field_not_found(VM *vm, VALUE container, VALUE key, size_t n, 
 	set_normal_type_instance_field(exc, make_string("available_keys"), ak);
 	return exc;
 }
+METHOD_RESULT native_get_field_sockaddr_str EXT_METHOD_PARAMS {
+	static const char *const fields[] = {"sa_family"};
+	(void) ctx;
+	if(!strcmp(obj_to_cstring(argv[1]), "sa_family")) {
+		METHOD_RETURN(MAKE_INT(GET_SOCKADDR(argv[0]).sa_family));
+	}
+	THROW_EXCEPTION_INSTANCE(make_field_not_found(vm, argv[0], argv[1], sizeof(fields) / sizeof(fields[0]), fields));
+}
 METHOD_RESULT native_get_field_sockaddr_un_str EXT_METHOD_PARAMS {
 	static const char *const fields[] = {"sun_family", "sun_path"};
 	char *field = obj_to_cstring(argv[1]);
@@ -2208,6 +2216,32 @@ METHOD_RESULT native_c_connect_Int_sockaddr_un METHOD_PARAMS {
 METHOD_RESULT native_c_connect_Int_sockaddr_in METHOD_PARAMS {
 	int ret = connect(GET_INT(argv[0]), (struct sockaddr *) &GET_SOCKADDR_IN(argv[1]), sizeof(GET_SOCKADDR_IN(argv[1])));
 	METHOD_RETURN(MAKE_INT(ret));
+}
+
+// getsockname(int socket, struct sockaddr *restrict address, socklen_t *restrict address_len)
+METHOD_RESULT native_c_getsockname METHOD_PARAMS {
+	struct sockaddr_storage ss;
+	socklen_t len = sizeof(ss);
+	int r;
+	// Allocated before the call so that errno stays as getsockname() set it
+	VALUE ret = make_array(2), addr = MAKE_NULL;
+	memset(&ss, 0, sizeof(ss));
+	r = getsockname(GET_INT(argv[0]), (struct sockaddr *) &ss, &len);
+	if(r == 0) {
+		if(ss.ss_family == AF_INET) {
+			addr = make_sockaddr_in();
+			memcpy(&GET_SOCKADDR_IN(addr), &ss, sizeof(struct sockaddr_in));
+		} else if(ss.ss_family == AF_UNIX) {
+			addr = make_sockaddr_un();
+			memcpy(&GET_SOCKADDR_UN(addr), &ss, sizeof(struct sockaddr_un));
+		} else {
+			addr = make_sockaddr();
+			memcpy(&GET_SOCKADDR(addr), &ss, sizeof(struct sockaddr));
+		}
+	}
+	ARRAY_ITEMS(ret)[0] = MAKE_INT(r);
+	ARRAY_ITEMS(ret)[1] = addr;
+	METHOD_RETURN(ret);
 }
 
 METHOD_RESULT native_c_listen METHOD_PARAMS {
@@ -3187,7 +3221,14 @@ void vm_init(VM *vm, int argc, char **argv) {
 		NULL
 	);
 
-	// c_sockaddr_un, c_sockaddr_in. Registered before the NormalTypeInstance getter, so they are tried after it: field access on common types does not pay for them.
+	// c_sockaddr, c_sockaddr_un, c_sockaddr_in. Registered before the NormalTypeInstance getter, so they are tried after it: field access on common types does not pay for them.
+	// c_sockaddr first, so it is tried after the getters of its subtypes
+	register_global_func(vm, 1, ".", &native_get_field_sockaddr_str, 2, "obj", vm->c_sockaddr, "field", vm->Str);
+	_doc(vm, "", "Get c_sockaddr field. Throws FieldNotFound.");
+	_doc(vm, "field", "\"sa_family\"");
+	_doc(vm, "%AUTO", "obj.field");
+	_doc(vm, "%RET", "Int");
+	_doc(vm, "%EX", "c_sockaddr().sa_family  # 0");
 	register_global_func(vm, 1, ".", &native_get_field_sockaddr_un_str, 2, "obj", vm->c_sockaddr_un, "field", vm->Str);
 	_doc(vm, "", "Get c_sockaddr_un field. Throws FieldNotFound.");
 	_doc(vm, "field", "One of: \"sun_family\", \"sun_path\"");
@@ -3334,6 +3375,9 @@ void vm_init(VM *vm, int argc, char **argv) {
 	register_global_func(vm, 0, "c_connect", &native_c_connect_Int_sockaddr_un, 2, "socket", vm->Int, "address", vm->c_sockaddr_un);
 	register_global_func(vm, 0, "c_connect", &native_c_connect_Int_sockaddr_in, 2, "socket", vm->Int, "address", vm->c_sockaddr_in);
 	register_global_func(vm, 0, "c_accept", &native_c_accept_sockaddr_un, 2, "socket", vm->Int, "address", vm->c_sockaddr_un);
+	register_global_func(vm, 0, "c_getsockname", &native_c_getsockname, 1, "socket", vm->Int);
+	_doc(vm, "", "Call GETSOCKNAME(2)");
+	_doc(vm, "%RET", "Array with 2 items: getsockname() return value (0 on success, -1 on error), address: c_sockaddr_in, c_sockaddr_un, c_sockaddr for other families (truncated to struct sockaddr) or null on error");
 	register_global_func(vm, 0, "c_listen", &native_c_listen, 2, "socket", vm->Int, "backlog", vm->Int);
 	register_global_func(vm, 0, "c_recvfrom", &native_c_recvfrom_un, 4, "socket", vm->Int, "length", vm->Int, "flags", vm->Int, "address", vm->c_sockaddr_un);
 	register_global_func(vm, 0, "c_send", &native_c_send, 3, "socket", vm->Int, "buffer", vm->Str, "flags", vm->Int);
@@ -3902,6 +3946,8 @@ void vm_init(VM *vm, int argc, char **argv) {
 	// --- sockets ---
 	E(PF_UNIX);
 	E(PF_INET);
+	E(AF_UNIX);
+	E(AF_INET);
 
 	E(SOCK_STREAM);
 	E(SOCK_DGRAM);

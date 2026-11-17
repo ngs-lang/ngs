@@ -9215,7 +9215,9 @@ section "Networking" {
 
 	TEST { c_sockaddr_in("010.0.0.1", 80) }.assert(InvalidArgument)
 	TEST { c_sockaddr_in("127.0.0.1", 65536) }.assert(InvalidArgument)
-	TEST a = c_sockaddr_in("127.0.0.1", 8080); [a.sin_family, a.sin_port, a.sin_addr] == [2, 8080, "127.0.0.1"]
+	TEST a = c_sockaddr_in("127.0.0.1", 8080); [a.sin_family, a.sin_port, a.sin_addr] == [C_AF_INET, 8080, "127.0.0.1"]
+	TEST s = socket(C_PF_INET, C_SOCK_STREAM); r = c_getsockname(s); c_close(s); r[0] == 0 and r[1] is c_sockaddr_in
+	TEST c_getsockname(-1) == [-1, null]
 
 	F myip() {
 		fetch('https://api.myip.com').ip.IPAddr()

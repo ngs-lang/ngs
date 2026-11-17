@@ -42,6 +42,9 @@
 * Add `c_sockaddr_in(Str, Int)` and `c_sockaddr_in(IPAddr, Int)` - IPv4 socket address
 * Add `.(c_sockaddr_un, Str)` - `sun_family` and `sun_path` fields
 * Add `.(c_sockaddr_in, Str)` - `sin_family`, `sin_port` and `sin_addr` fields
+* Add `.(c_sockaddr, Str)` - `sa_family` field
+* Add `C_AF_UNIX` and `C_AF_INET` - address families, as in `sa_family`
+* Add `c_getsockname(Int)` - local address of a socket (GETSOCKNAME(2))
 * Add `=~(CommandsPipeline, CommandsPipeline)`
 
 ### Fixes and improvements
