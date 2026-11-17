@@ -1,4 +1,4 @@
-# NGS syntax highlighting for VS Code
+# NGS for VS Code
 
 Install from the repository: link this directory into the per-user extensions folder. At the repository root, while VS Code is running:
 
@@ -14,7 +14,7 @@ To try it without installing, open a window with the extension loaded and a samp
 code --extensionDevelopmentPath="$PWD/vscode" vscode/test/sample.ngs
 ```
 
-Files ending in `.ngs`, and files whose first line is an `ngs` shebang, are highlighted.
+Files ending in `.ngs`, and files whose first line is an `ngs` shebang, are highlighted, with `#` comment toggling, bracket matching, and auto-closing of brackets and quotes (quotes not at a command argument).
 
 `syntaxes/ngs-builtins.tmLanguage.json` (stdlib types and methods) is generated: run `make update-syntax` at the repository root.
 

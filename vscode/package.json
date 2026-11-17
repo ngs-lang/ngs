@@ -1,7 +1,7 @@
 {
 	"name": "ngs",
 	"displayName": "NGS",
-	"description": "Next Generation Shell syntax highlighting",
+	"description": "Next Generation Shell language support",
 	"version": "0.0.1",
 	"publisher": "ngs-lang",
 	"engines": { "vscode": "^1.146.0" },
@@ -11,7 +11,8 @@
 			"id": "ngs",
 			"aliases": ["NGS", "ngs"],
 			"extensions": [".ngs"],
-			"firstLine": "^#!.*\\bngs\\b"
+			"firstLine": "^#!.*\\bngs\\b",
+			"configuration": "./language-configuration.json"
 		}],
 		"grammars": [{
 			"language": "ngs",
