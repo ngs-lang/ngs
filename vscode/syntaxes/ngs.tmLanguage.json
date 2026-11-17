@@ -1,0 +1,1037 @@
+{
+	"$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+	"name": "NGS",
+	"scopeName": "source.ngs",
+	"patterns": [
+		{
+			"include": "#shebang"
+		},
+		{
+			"include": "#top-level-command"
+		},
+		{
+			"include": "#code"
+		}
+	],
+	"repository": {
+		"shebang": {
+			"comment": "First line \"#!...\" (as Lua): the program to run it",
+			"name": "comment.line.shebang.ngs",
+			"match": "\\A(#!).*$",
+			"captures": {
+				"1": {
+					"name": "punctuation.definition.comment.ngs"
+				}
+			}
+		},
+		"comment": {
+			"comment": "syntax.leg comment = \"#\" [^\\n]*",
+			"name": "comment.line.number-sign.ngs",
+			"match": "(#).*$",
+			"captures": {
+				"1": {
+					"name": "punctuation.definition.comment.ngs"
+				}
+			}
+		},
+		"doc": {
+			"comment": "syntax.leg doc-line: \"doc \" (identifier-as-text \" - \")? text-till-eol | \"doc\"; \"doc = 1\", \"doc += 1\" are assignments (command tries assignment, inplace-assignment first)",
+			"name": "comment.line.documentation.ngs",
+			"match": "^[ \\t]*(doc)(?:[ \\t]*$| (?![ \\t]*[-+*/%]?=(?!=))(?:([%_a-zA-Z]+[_a-zA-Z0-9]*) (-)(?=[ \\t]*$| ))?.*)",
+			"captures": {
+				"1": {
+					"name": "punctuation.definition.comment.documentation.ngs"
+				},
+				"2": {
+					"name": "variable.parameter.ngs"
+				},
+				"3": {
+					"name": "punctuation.separator.ngs"
+				}
+			}
+		},
+		"top-level-command": {
+			"comment": "syntax.leg command: a line that is none of the code alternatives (keywords with a command alternative, and else/then that continue a top-level if; identifier then \".\" \"::\" \"[\", or then space? \"(\" \"=\" \"op=\") is a commands-pipeline",
+			"name": "meta.command.top-level.ngs",
+			"begin": "(?:^|(?<=;)[ \\t]*)(?=[-+a-zA-Z0-9/=,._@:\\\\$'\"])(?!(?:F|TEST|block|collector|cond|doc|econd|ematch|else|eswitch|for|if|match|ns|section|switch|then|throw|try|type|while)(?![-+a-zA-Z0-9_/=,.@:]))(?![_a-zA-Z][_a-zA-Z0-9]*(?:[ \\t]*(?:\\(|=(?!=)|[-+*/%]=)|\\.|::|\\[))",
+			"end": "(?=$|;)",
+			"patterns": [
+				{
+					"include": "#command-head"
+				},
+				{
+					"include": "#command-body"
+				}
+			]
+		},
+		"command-head": {
+			"comment": "Options (name: / name::) then the program name, at the start of each command of a pipeline; the option check only at an identifier start (else quadratic on a long identifier). At the start and after a pipe as two rules: vscode-oniguruma does not cache the search of a \\G regex, so one regex with both was searched to the end of the line on each push (quadratic)",
+			"patterns": [
+				{
+					"begin": "\\G(?=[ \\t]*[-+a-zA-Z0-9/=,._@:])",
+					"end": "[ \\t]*+(?!(?<![_a-zA-Z0-9])[_a-zA-Z][_a-zA-Z0-9]*:)((?:[-+a-zA-Z0-9/=,._@:]|\\\\.)*)",
+					"endCaptures": {
+						"1": {
+							"name": "entity.name.function.call.ngs entity.name.command.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#command-option"
+						}
+					]
+				},
+				{
+					"begin": "(?<=\\|)(?=[ \\t]*[-+a-zA-Z0-9/=,._@:])",
+					"end": "[ \\t]*+(?!(?<![_a-zA-Z0-9])[_a-zA-Z][_a-zA-Z0-9]*:)((?:[-+a-zA-Z0-9/=,._@:]|\\\\.)*)",
+					"endCaptures": {
+						"1": {
+							"name": "entity.name.function.call.ngs entity.name.command.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#command-option"
+						}
+					]
+				}
+			]
+		},
+		"command-option": {
+			"begin": "(?<![_a-zA-Z0-9])([_a-zA-Z][_a-zA-Z0-9]*)(::|:(?!:))",
+			"beginCaptures": {
+				"1": {
+					"name": "variable.parameter.option.ngs"
+				},
+				"2": {
+					"name": "punctuation.separator.key-value.ngs"
+				}
+			},
+			"end": "(?=[ \\t)\\]`|;]|$)",
+			"patterns": [
+				{
+					"include": "#code"
+				}
+			]
+		},
+		"command-body": {
+			"patterns": [
+				{
+					"include": "#pipe"
+				},
+				{
+					"comment": "syntax.leg commands-pipeline: a final \"&\"",
+					"name": "punctuation.separator.statement.background.ngs",
+					"match": "&"
+				},
+				{
+					"name": "keyword.operator.redirect.ngs",
+					"match": "(?:(?<![-+a-zA-Z0-9/=,._@:])[0-9]+)?(?:>>|>|<<|<)",
+					"comment": "syntax.leg command-redirect: redir-fd (digits) only at the start of a word; \"abc2>x\" is the word abc2 then \">\""
+				},
+				{
+					"include": "#command-word"
+				}
+			]
+		},
+		"command-word": {
+			"comment": "syntax.leg command-word: string, \"$\" and \"$*\" forms, string-escape, string-dq-dollar-expansion (which includes subshell); bare word characters <[-+a-zA-Z0-9/=,._@:]+> are a string; a word starting with \"-\" is an option (as in the shell grammar)",
+			"patterns": [
+				{
+					"include": "#dollar-expansion"
+				},
+				{
+					"include": "#subshell"
+				},
+				{
+					"include": "#string"
+				},
+				{
+					"name": "constant.character.escape.ngs",
+					"match": "\\\\."
+				},
+				{
+					"name": "string.unquoted.argument.ngs constant.other.option.ngs",
+					"match": "(?<![-+a-zA-Z0-9/=,._@:])-[-+a-zA-Z0-9/=,._@:]++"
+				},
+				{
+					"name": "string.unquoted.argument.ngs",
+					"match": "[-+a-zA-Z0-9/=,._@:]++"
+				}
+			]
+		},
+		"pipe": {
+			"name": "keyword.operator.pipe.ngs",
+			"match": "\\|"
+		},
+		"dollar-expansion": {
+			"patterns": [
+				{
+					"name": "meta.embedded.line.ngs",
+					"begin": "\\$\\*{0,2}\\{",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.embedded.begin.ngs"
+						}
+					},
+					"end": "\\}",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.embedded.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#code"
+						}
+					]
+				},
+				{
+					"match": "(\\$\\*{0,2})([_a-zA-Z][_a-zA-Z0-9]*)",
+					"captures": {
+						"1": {
+							"name": "punctuation.definition.variable.ngs variable.other.interpolated.ngs"
+						},
+						"2": {
+							"name": "variable.other.interpolated.ngs"
+						}
+					}
+				},
+				{
+					"include": "#subshell-dollar"
+				}
+			]
+		},
+		"subshell-dollar": {
+			"patterns": [
+				{
+					"name": "meta.embedded.command.ngs",
+					"begin": "\\$\\(",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.command.begin.ngs"
+						}
+					},
+					"end": "\\)",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.command.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#command-head"
+						},
+						{
+							"include": "#command-body"
+						}
+					]
+				},
+				{
+					"name": "meta.embedded.command.ngs",
+					"begin": "\\$\\[",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.command.begin.ngs"
+						}
+					},
+					"end": "\\]",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.command.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#command-head"
+						},
+						{
+							"include": "#command-body"
+						}
+					]
+				}
+			]
+		},
+		"subshell": {
+			"patterns": [
+				{
+					"include": "#subshell-dollar"
+				},
+				{
+					"name": "meta.embedded.command.ngs",
+					"begin": "%\\(",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.command.begin.ngs"
+						}
+					},
+					"end": "\\)",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.command.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#command-head"
+						},
+						{
+							"include": "#command-body"
+						}
+					]
+				},
+				{
+					"name": "meta.embedded.command.ngs",
+					"begin": "``",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.command.begin.ngs"
+						}
+					},
+					"end": "``",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.command.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#command-head"
+						},
+						{
+							"include": "#command-body"
+						}
+					]
+				},
+				{
+					"name": "meta.embedded.command.ngs",
+					"begin": "`",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.command.begin.ngs"
+						}
+					},
+					"end": "`",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.command.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#command-head"
+						},
+						{
+							"include": "#command-body"
+						}
+					]
+				}
+			]
+		},
+		"immediate-literal": {
+			"patterns": [
+				{
+					"name": "meta.array.immediate.ngs",
+					"begin": "%\\[",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.array.begin.ngs"
+						}
+					},
+					"end": "\\]",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.array.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#immediate-literal"
+						},
+						{
+							"include": "#immediate-number"
+						},
+						{
+							"include": "#command-word"
+						}
+					]
+				},
+				{
+					"name": "meta.hash.immediate.ngs",
+					"begin": "%\\{",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.hash.begin.ngs"
+						}
+					},
+					"end": "\\}",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.hash.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#immediate-literal"
+						},
+						{
+							"include": "#immediate-number"
+						},
+						{
+							"include": "#command-word"
+						}
+					]
+				}
+			]
+		},
+		"immediate-number": {
+			"comment": "syntax.leg array-command-word, hash-command-word = number | command-word | ...: a number, with its sign, where a word starts",
+			"match": "(?<![-+a-zA-Z0-9/=,._@:])(?:([-+]?0x[0-9a-fA-F]++)(?![a-zA-Z]|\\.[0-9a-fA-F])|([-+]?[0-9]++\\.[0-9]++)(?![a-zA-Z]|\\.[0-9])|([-+]?[0-9]++)(?![a-zA-Z]|\\.[0-9]))",
+			"captures": {
+				"1": {
+					"name": "constant.numeric.integer.hexadecimal.ngs"
+				},
+				"2": {
+					"name": "constant.numeric.float.ngs"
+				},
+				"3": {
+					"name": "constant.numeric.integer.ngs"
+				}
+			}
+		},
+		"string": {
+			"patterns": [
+				{
+					"name": "string.quoted.single.ngs",
+					"begin": "'",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.definition.string.begin.ngs"
+						}
+					},
+					"end": "'",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.definition.string.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#string-escape"
+						}
+					]
+				},
+				{
+					"name": "string.quoted.double.ngs",
+					"begin": "\"",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.definition.string.begin.ngs"
+						}
+					},
+					"end": "\"",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.definition.string.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#string-escape"
+						},
+						{
+							"include": "#dollar-expansion"
+						}
+					]
+				}
+			]
+		},
+		"string-escape": {
+			"patterns": [
+				{
+					"name": "constant.character.escape.ngs",
+					"match": "\\\\[abefnrt\\\\'\"$]"
+				},
+				{
+					"name": "invalid.illegal.unknown-escape.ngs",
+					"match": "\\\\."
+				}
+			]
+		},
+		"regexp-or-division": {
+			"comment": "syntax.leg: / after an operand is binop1 (division), also /= (inplace-assignment) and % before \"(\" (modulo, not the %( subshell) except after \")\", where it is the %( body of F or catch (known limit: f(x) %(y) read as a subshell); elsewhere a regexp literal, here only one that closes on its line (a regexp spanning lines is a known limit). Not after the words leg follows by an expression: binop2op, return, returns, throw, throws, if, then, else, while, guard, try, switch, eswitch, match, ematch, with, do",
+			"patterns": [
+				{
+					"match": "(?<=[_a-zA-Z0-9)\\]}'\"`])(?<!\\bis not)(?<!\\bis)(?<!\\band)(?<!\\bor)(?<!\\bin)(?<!\\btand)(?<!\\btor)(?<!\\breturn)(?<!\\breturns)(?<!\\bthrow)(?<!\\bthrows)(?<!\\bif)(?<!\\bthen)(?<!\\belse)(?<!\\bwhile)(?<!\\bguard)(?<!\\btry)(?<!\\bswitch)(?<!\\beswitch)(?<!\\bmatch)(?<!\\bematch)(?<!\\bwith)(?<!\\bdo)[ \\t]*(?:(/=)|(/))",
+					"captures": {
+						"1": {
+							"name": "keyword.operator.assignment.compound.ngs"
+						},
+						"2": {
+							"name": "keyword.operator.arithmetic.ngs"
+						}
+					}
+				},
+				{
+					"match": "(?<=[_a-zA-Z0-9\\]}'\"`])(?<!\\bis not)(?<!\\bis)(?<!\\band)(?<!\\bor)(?<!\\bin)(?<!\\btand)(?<!\\btor)(?<!\\breturn)(?<!\\breturns)(?<!\\bthrow)(?<!\\bthrows)(?<!\\bif)(?<!\\bthen)(?<!\\belse)(?<!\\bwhile)(?<!\\bguard)(?<!\\btry)(?<!\\bswitch)(?<!\\beswitch)(?<!\\bmatch)(?<!\\bematch)(?<!\\bwith)(?<!\\bdo)[ \\t]*(%)(?=\\()",
+					"captures": {
+						"1": {
+							"name": "keyword.operator.arithmetic.ngs"
+						}
+					}
+				},
+				{
+					"name": "string.regexp.ngs",
+					"begin": "/(?=[^/]*+/)",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.definition.string.begin.ngs"
+						}
+					},
+					"end": "(/)([a-zA-Z0-9]*)",
+					"endCaptures": {
+						"1": {
+							"name": "punctuation.definition.string.end.ngs"
+						},
+						"2": {
+							"name": "keyword.other.regexp-flags.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"name": "constant.character.escape.ngs",
+							"match": "\\\\."
+						}
+					]
+				}
+			]
+		},
+		"code": {
+			"patterns": [
+				{
+					"include": "#comment"
+				},
+				{
+					"include": "#doc"
+				},
+				{
+					"include": "#test-line"
+				},
+				{
+					"include": "#function-definition"
+				},
+				{
+					"include": "#type-definition"
+				},
+				{
+					"include": "#namespace"
+				},
+				{
+					"include": "#catch"
+				},
+				{
+					"include": "#section"
+				},
+				{
+					"include": "#keyword"
+				},
+				{
+					"include": "#number"
+				},
+				{
+					"include": "#regexp-or-division"
+				},
+				{
+					"include": "#string"
+				},
+				{
+					"include": "#subshell"
+				},
+				{
+					"include": "#immediate-literal"
+				},
+				{
+					"include": "#operator-reference"
+				},
+				{
+					"include": "#accessor"
+				},
+				{
+					"include": "#name"
+				},
+				{
+					"begin": "\\{",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.block.begin.ngs"
+						}
+					},
+					"end": "\\}",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.block.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#code"
+						}
+					]
+				},
+				{
+					"begin": "\\(",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.parens.begin.ngs"
+						}
+					},
+					"end": "\\)",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.parens.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#code"
+						}
+					]
+				},
+				{
+					"begin": "\\[",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.brackets.begin.ngs"
+						}
+					},
+					"end": "\\]",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.brackets.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#code"
+						}
+					]
+				},
+				{
+					"name": "punctuation.terminator.statement.ngs",
+					"match": ";"
+				},
+				{
+					"name": "punctuation.separator.delimiter.ngs",
+					"match": ","
+				},
+				{
+					"include": "#operator"
+				}
+			]
+		},
+		"test-line": {
+			"comment": "syntax.leg skips \"TEST \" [^\\n]+ as a comment; test.ngs runs the text as code",
+			"name": "meta.test.ngs",
+			"begin": "^[ \\t]*(TEST) ",
+			"beginCaptures": {
+				"1": {
+					"name": "keyword.other.test.ngs"
+				}
+			},
+			"end": "$",
+			"patterns": [
+				{
+					"include": "#code"
+				}
+			]
+		},
+		"function-definition": {
+			"comment": "syntax.leg function-definition: \"F\" function-definition-name space? \"(\" parameters \")\"; empty name = lambda; the body (code-block) is in operand position, so a regexp literal right after \")\" is taken here (one line)",
+			"begin": "(?<!\\.)(?<!::)\\b(F)(?:[ \\t]+([_a-zA-Z][_a-zA-Z0-9]*|'(?:[-|=!@?<>~+*/%()$a-zA-Z0-9.`\": ]|\\[|\\])+'|\\('(?:[-|=!@?<>~+*/%()$a-zA-Z0-9.`: ]|\\[|\\])+'\\)|\\((?:\\$\\(\\)|\\$\\[\\]|[-|=!@?~+*/%$<>.\\[\\]:]+|is not|not in)\\)|[-|=!@?~+*/%$.`\\\\]+))?[ \\t]*(\\()",
+			"beginCaptures": {
+				"1": {
+					"name": "storage.type.function.ngs"
+				},
+				"2": {
+					"name": "entity.name.function.ngs"
+				},
+				"3": {
+					"name": "punctuation.definition.parameters.begin.ngs"
+				}
+			},
+			"end": "(\\))(?:[ \\t]*((/)((?:[^/\\\\]|\\\\.)*+)(/)([a-zA-Z0-9]*+)))?",
+			"endCaptures": {
+				"1": {
+					"name": "punctuation.definition.parameters.end.ngs"
+				},
+				"2": {
+					"name": "string.regexp.ngs"
+				},
+				"3": {
+					"name": "punctuation.definition.string.begin.ngs"
+				},
+				"4": {
+					"patterns": [
+						{
+							"name": "constant.character.escape.ngs",
+							"match": "\\\\."
+						}
+					],
+					"name": "string.regexp.ngs"
+				},
+				"5": {
+					"name": "punctuation.definition.string.end.ngs"
+				},
+				"6": {
+					"name": "keyword.other.regexp-flags.ngs"
+				}
+			},
+			"patterns": [
+				{
+					"include": "#parameters"
+				}
+			]
+		},
+		"parameters": {
+			"patterns": [
+				{
+					"include": "#parameter"
+				},
+				{
+					"include": "#code"
+				}
+			]
+		},
+		"parameter": {
+			"comment": "syntax.leg function-definition-parameter: \"**\" identifier | \"*\" identifier | identifier (\":\" type)? (\"=\" default)? | unnamed pattern",
+			"begin": "(\\*\\*|\\*)?[ \\t]*([_a-zA-Z][_a-zA-Z0-9]*)",
+			"beginCaptures": {
+				"1": {
+					"name": "keyword.operator.splat.ngs"
+				},
+				"2": {
+					"name": "variable.parameter.ngs"
+				}
+			},
+			"end": "(?=[,)])|$",
+			"patterns": [
+				{
+					"name": "punctuation.separator.type.ngs",
+					"match": ":(?!:)"
+				},
+				{
+					"include": "#code"
+				}
+			]
+		},
+		"type-definition": {
+			"comment": "syntax.leg type: \"type\" space identifier inline_space? optional-function-call-arguments",
+			"patterns": [
+				{
+					"begin": "(?<!\\.)(?<!::)\\b(type)[ \\t]+([_a-zA-Z][_a-zA-Z0-9]*)[ \\t]*(\\()",
+					"beginCaptures": {
+						"1": {
+							"name": "storage.type.type.ngs"
+						},
+						"2": {
+							"name": "entity.name.type.ngs"
+						},
+						"3": {
+							"name": "punctuation.definition.inheritance.begin.ngs"
+						}
+					},
+					"end": "\\)",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.definition.inheritance.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#type-parents"
+						}
+					]
+				},
+				{
+					"match": "(?<!\\.)(?<!::)\\b(type)[ \\t]+([_a-zA-Z][_a-zA-Z0-9]*)",
+					"captures": {
+						"1": {
+							"name": "storage.type.type.ngs"
+						},
+						"2": {
+							"name": "entity.name.type.ngs"
+						}
+					}
+				}
+			]
+		},
+		"type-parents": {
+			"patterns": [
+				{
+					"name": "entity.other.inherited-class.ngs",
+					"match": "\\b_*[A-Z][_a-zA-Z0-9]*+(?![ \\t]*\\()"
+				},
+				{
+					"begin": "\\[",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.brackets.begin.ngs"
+						}
+					},
+					"end": "\\]",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.brackets.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#type-parents"
+						}
+					]
+				},
+				{
+					"include": "#code"
+				}
+			]
+		},
+		"namespace": {
+			"comment": "syntax.leg namespace: \"ns\" namespace-optional-parameters (curly-code-block | empty-curly-code-block); else ns is an identifier",
+			"patterns": [
+				{
+					"begin": "(?<!\\.)(?<!::)\\b(ns)[ \\t]*(\\()",
+					"beginCaptures": {
+						"1": {
+							"name": "storage.type.namespace.ngs"
+						},
+						"2": {
+							"name": "punctuation.definition.parameters.begin.ngs"
+						}
+					},
+					"end": "\\)",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.definition.parameters.end.ngs"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#parameters"
+						}
+					]
+				},
+				{
+					"name": "storage.type.namespace.ngs",
+					"match": "(?<!\\.)(?<!::)\\bns(?=[ \\t]*\\{)"
+				}
+			]
+		},
+		"catch": {
+			"comment": "syntax.leg try-catch: \"catch\" space? \"(\" function-definition-parameters \")\"; the body (code-block) is in operand position, so a regexp literal right after \")\" is taken here (one line)",
+			"begin": "(?<!\\.)(?<!::)\\b(catch)[ \\t]*(\\()",
+			"beginCaptures": {
+				"1": {
+					"name": "keyword.control.ngs"
+				},
+				"2": {
+					"name": "punctuation.definition.parameters.begin.ngs"
+				}
+			},
+			"end": "(\\))(?:[ \\t]*((/)((?:[^/\\\\]|\\\\.)*+)(/)([a-zA-Z0-9]*+)))?",
+			"endCaptures": {
+				"1": {
+					"name": "punctuation.definition.parameters.end.ngs"
+				},
+				"2": {
+					"name": "string.regexp.ngs"
+				},
+				"3": {
+					"name": "punctuation.definition.string.begin.ngs"
+				},
+				"4": {
+					"patterns": [
+						{
+							"name": "constant.character.escape.ngs",
+							"match": "\\\\."
+						}
+					],
+					"name": "string.regexp.ngs"
+				},
+				"5": {
+					"name": "punctuation.definition.string.end.ngs"
+				},
+				"6": {
+					"name": "keyword.other.regexp-flags.ngs"
+				}
+			},
+			"patterns": [
+				{
+					"include": "#parameters"
+				}
+			]
+		},
+		"section": {
+			"comment": "syntax.leg section: \"section\" space string space code-block",
+			"match": "(?<!\\.)(?<!::)\\b(section)(?=[ \\t]+[\"'])",
+			"captures": {
+				"1": {
+					"name": "keyword.other.section.ngs"
+				}
+			}
+		},
+		"keyword": {
+			"patterns": [
+				{
+					"name": "keyword.control.ngs",
+					"match": "(?<!\\.)(?<!::)\\b(?:if|then|else|for|while|break|continue|return|returns|breaks|continues|throw|throws|try|catch|guard|match|ematch|switch|eswitch|cond|econd|block|collector|with|do)\\b"
+				},
+				{
+					"comment": "syntax.leg binop2op, only between operands: before \"(\" it is a call (in(x, h))",
+					"name": "keyword.operator.logical.ngs",
+					"match": "(?<!\\.)(?<!::)\\b(?:and|or|tand|tor)\\b(?!\\()"
+				},
+				{
+					"name": "keyword.operator.comparison.ngs",
+					"match": "(?<!\\.)(?<!::)\\b(?:is not|not in|is|in)\\b(?!\\()"
+				},
+				{
+					"name": "storage.modifier.ngs",
+					"match": "(?<!\\.)(?<!::)\\b(?:global|local|upvar)\\b"
+				},
+				{
+					"name": "storage.type.function.ngs",
+					"match": "(?<!\\.)(?<!::)\\bF\\b"
+				},
+				{
+					"name": "variable.language.ngs",
+					"match": "(?<!\\.)(?<!::)\\bsuper\\b"
+				},
+				{
+					"name": "constant.language.ngs",
+					"match": "(?<!\\.)(?<!::)\\b(?:null|true|false)\\b"
+				},
+				{
+					"comment": "syntax.leg: X Y Z make partial application, A B C are the parameters of { } literals",
+					"name": "variable.language.ngs",
+					"match": "(?<!\\.)(?<!::)\\b[ABCXYZ]\\b"
+				}
+			]
+		},
+		"number": {
+			"comment": "syntax.leg number: hexadecimal and decimal INT_NODE, REAL_NODE; the sign is scoped as an operator",
+			"match": "\\b(?:(0x[0-9a-fA-F]++)(?![a-zA-Z]|\\.[0-9a-fA-F])|([0-9]++\\.[0-9]++)(?![a-zA-Z]|\\.[0-9])|([0-9]++)(?![a-zA-Z]|\\.[0-9]))",
+			"captures": {
+				"1": {
+					"name": "constant.numeric.integer.hexadecimal.ngs"
+				},
+				"2": {
+					"name": "constant.numeric.float.ngs"
+				},
+				"3": {
+					"name": "constant.numeric.integer.ngs"
+				}
+			}
+		},
+		"operator-reference": {
+			"comment": "syntax.leg identifier: \"('\" ... \"')\" | \"(\" <(\"$()\" | \"$[]\" | [-|=!@?~+*/%$<>.\\[\\]:]+ | \"is not\" | \"not in\")> \")\"; not right after an operand, where \"(\" starts call arguments (s.split('.'))",
+			"patterns": [
+				{
+					"match": "(?<![_a-zA-Z0-9)\\]}'\"`])\\((\\$\\(\\)|\\$\\[\\]|[-|=!@?~+*/%$<>.\\[\\]:]+|is not|not in)\\)",
+					"captures": {
+						"1": {
+							"name": "entity.name.function.operator.ngs"
+						}
+					}
+				},
+				{
+					"match": "(?<![_a-zA-Z0-9)\\]}'\"`])\\(('(?:[-|=!@?<>~+*/%()$a-zA-Z0-9.`: ]|\\[|\\])+')\\)",
+					"captures": {
+						"1": {
+							"name": "entity.name.function.operator.ngs"
+						}
+					}
+				}
+			]
+		},
+		"accessor": {
+			"comment": "syntax.leg chain: \".\" chain-item is a field, followed by arguments a call; \"::\" chain-item",
+			"patterns": [
+				{
+					"match": "(\\.)([_a-zA-Z][_a-zA-Z0-9]*+)(?![ \\t]*\\()",
+					"captures": {
+						"1": {
+							"name": "punctuation.accessor.ngs"
+						},
+						"2": {
+							"name": "variable.other.property.ngs"
+						}
+					}
+				},
+				{
+					"name": "punctuation.accessor.ngs",
+					"match": "\\.(?=[_a-zA-Z])"
+				},
+				{
+					"name": "punctuation.separator.namespace.ngs",
+					"match": "::"
+				}
+			]
+		},
+		"name": {
+			"comment": "Q2: stdlib names (generated, source.ngs.builtins), then by shape",
+			"patterns": [
+				{
+					"include": "source.ngs.builtins#types"
+				},
+				{
+					"include": "source.ngs.builtins#functions"
+				},
+				{
+					"name": "variable.other.constant.ngs",
+					"match": "\\b_*[A-Z][A-Z0-9_]++\\b"
+				},
+				{
+					"name": "entity.name.type.ngs",
+					"match": "\\b_*[A-Z][_a-zA-Z0-9]*+"
+				},
+				{
+					"name": "entity.name.function.ngs",
+					"match": "\\b[_a-zA-Z][_a-zA-Z0-9]*+(?=[ \\t]*\\()"
+				}
+			]
+		},
+		"operator": {
+			"comment": "syntax.leg binop1 and inplace-assignment-op; one pattern per kind, so the order decides at the same position",
+			"patterns": [
+				{
+					"name": "keyword.operator.range.ngs",
+					"match": "\\.\\.\\.?"
+				},
+				{
+					"name": "keyword.operator.assignment.compound.ngs",
+					"match": "[-+*%]="
+				},
+				{
+					"name": "keyword.operator.comparison.ngs",
+					"match": "===|!==|==|!=|=~|!~|<=|>=|~~|~|<|>"
+				},
+				{
+					"name": "keyword.operator.ngs",
+					"match": "->|\\+\\?"
+				},
+				{
+					"name": "keyword.operator.arithmetic.ngs",
+					"match": "[-+*%]"
+				},
+				{
+					"name": "keyword.operator.assignment.ngs",
+					"match": "="
+				},
+				{
+					"name": "keyword.operator.ngs",
+					"match": "[-~!|*%+=<>?]+"
+				}
+			]
+		}
+	}
+}

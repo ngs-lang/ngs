@@ -102,11 +102,11 @@ ns {
 				$(rm -rf build)
 				$(make build)
 				$(env "NGS_PATH=${source_dir / 'lib'}" make tests)
-				$(make update-vim-syntax)
-				vim_syntax_file = 'vim/syntax/ngs.vim'
+				$(make update-syntax)
+				syntax_files = %[vim/syntax/ngs.vim vscode/syntaxes/ngs-builtins.tmLanguage.json]
 				# https://stackoverflow.com/questions/17797740/check-if-specific-file-in-git-repository-has-changed
-				if $(ok:[0,1] git diff --exit-code $vim_syntax_file).not() {
-					$(git commit -m "Update $vim_syntax_file" -i $vim_syntax_file)
+				if $(ok:[0,1] git diff --exit-code $*syntax_files).not() {
+					$(git commit -m "Update syntax lists" -i $*syntax_files)
 					$(git push)
 				}
 

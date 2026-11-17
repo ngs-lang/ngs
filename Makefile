@@ -35,9 +35,9 @@ test-installation:
 clean:
 	rm -rf build
 
-.PHONY: update-vim-syntax
-update-vim-syntax:
-	./helper-scripts/update-vim-syntax.ngs vim/syntax/ngs.vim
+.PHONY: update-syntax
+update-syntax:
+	./helper-scripts/update-syntax.ngs
 
 .PHONY: setup-dev-env
 setup-dev-env: dir := $(abspath $(shell pwd))

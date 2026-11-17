@@ -7,8 +7,8 @@ This document describes releasing a new version of NGS.
 * Build and run tests
 	* `rm -rf build`
 	* `make build && make tests`
-* `make update-vim-syntax`
-* `git commit -am 'Update vim/syntax/ngs.vim'`
+* `make update-syntax`
+* `git commit -am 'Update syntax lists'`
 * `git push`
 * Review the changes between `dev` and `master`
 * Update `CHANGELOG.md`. Place the release date in the section on the top.
