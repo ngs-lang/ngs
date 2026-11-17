@@ -3377,7 +3377,7 @@ void vm_init(VM *vm, int argc, char **argv) {
 	register_global_func(vm, 0, "c_accept", &native_c_accept_sockaddr_un, 2, "socket", vm->Int, "address", vm->c_sockaddr_un);
 	register_global_func(vm, 0, "c_getsockname", &native_c_getsockname, 1, "socket", vm->Int);
 	_doc(vm, "", "Call GETSOCKNAME(2)");
-	_doc(vm, "%RET", "Array with 2 items: getsockname() return value (0 on success, -1 on error), address: c_sockaddr_in, c_sockaddr_un, c_sockaddr for other families (truncated to struct sockaddr) or null on error");
+	_doc(vm, "%RET", "Array with 2 items: getsockname() return value (0 on success, -1 on error), address: c_sockaddr or a subtype, null on error");
 	register_global_func(vm, 0, "c_listen", &native_c_listen, 2, "socket", vm->Int, "backlog", vm->Int);
 	register_global_func(vm, 0, "c_recvfrom", &native_c_recvfrom_un, 4, "socket", vm->Int, "length", vm->Int, "flags", vm->Int, "address", vm->c_sockaddr_un);
 	register_global_func(vm, 0, "c_send", &native_c_send, 3, "socket", vm->Int, "buffer", vm->Str, "flags", vm->Int);

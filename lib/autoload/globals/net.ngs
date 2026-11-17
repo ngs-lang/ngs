@@ -35,6 +35,22 @@ ns {
 
 		TEST d=TmpDir(); block b { b.finally({ $(rm -rf $d) }); sock = socket(C_PF_UNIX, C_SOCK_STREAM); bind(sock, c_sockaddr_un("${d}/sock_test")); listen(sock, 1); connect(socket(C_PF_UNIX, C_SOCK_STREAM), c_sockaddr_un("${d}/sock_test")) } == 0
 
+		global getsockname
+		doc Get the address the socket is bound to, using GETSOCKNAME(2). Throws net::NetworkError on failure.
+		doc socket - socket file descriptor, as returned by socket()
+		doc %RET - c_sockaddr or a subtype
+		doc %EX - s = socket(C_PF_INET, C_SOCK_STREAM)
+		doc %EX - bind(s, c_sockaddr_in("127.0.0.1", 0))
+		doc %EX - getsockname(s).sin_port  # the port the OS picked, e.g. 54321
+		F getsockname(socket:Int) {
+			ret = c_getsockname(socket)
+			ret[0]._assert('getsockname').assert(0)
+			ret[1]
+		}
+
+		TEST s = socket(C_PF_INET, C_SOCK_STREAM); bind(s, c_sockaddr_in("127.0.0.1", 0)); getsockname(s).sin_port > 0
+		TEST d=TmpDir(); block b { b.finally({ $(rm -rf $d) }); s = socket(C_PF_UNIX, C_SOCK_DGRAM); bind(s, c_sockaddr_un("${d}/sock_test")); getsockname(s).sun_path == "${d}/sock_test" }
+
 		global recvfrom
 		F recvfrom(sock:Int, length:Int, flags:Int, address:c_sockaddr) {
 			ret = _while_eintr({

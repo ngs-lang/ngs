@@ -45,6 +45,7 @@
 * Add `.(c_sockaddr, Str)` - `sa_family` field
 * Add `C_AF_UNIX` and `C_AF_INET` - address families, as in `sa_family`
 * Add `c_getsockname(Int)` - local address of a socket (GETSOCKNAME(2))
+* Add `getsockname(Int)` - local address of a socket
 * Add `=~(CommandsPipeline, CommandsPipeline)`
 
 ### Fixes and improvements
