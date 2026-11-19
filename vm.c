@@ -2248,6 +2248,20 @@ METHOD_RESULT native_c_getsockname METHOD_PARAMS {
 	METHOD_RETURN(ret);
 }
 
+// getsockopt(int socket, int level, int option_name, void *restrict option_value, socklen_t *restrict option_len)
+// Int-valued options only
+METHOD_RESULT native_c_getsockopt METHOD_PARAMS {
+	int value = 0;
+	socklen_t len = sizeof(value);
+	int r;
+	// Allocated before the call so that errno stays as getsockopt() set it
+	VALUE ret = make_array(2);
+	r = getsockopt(GET_INT(argv[0]), GET_INT(argv[1]), GET_INT(argv[2]), &value, &len);
+	ARRAY_ITEMS(ret)[0] = MAKE_INT(r);
+	ARRAY_ITEMS(ret)[1] = r == 0 ? MAKE_INT(value) : MAKE_NULL;
+	METHOD_RETURN(ret);
+}
+
 METHOD_RESULT native_c_listen METHOD_PARAMS {
 	METHOD_RETURN(MAKE_INT(listen(GET_INT(argv[0]), GET_INT(argv[1]))));
 };
@@ -3386,6 +3400,9 @@ void vm_init(VM *vm, int argc, char **argv) {
 	_doc(vm, "", "Call GETSOCKNAME(2)");
 	_doc(vm, "%RET", "Array with 2 items: getsockname() return value (0 on success, -1 on error), address: c_sockaddr or a subtype, null on error");
 	register_global_func(vm, 0, "c_listen", &native_c_listen, 2, "socket", vm->Int, "backlog", vm->Int);
+	register_global_func(vm, 0, "c_getsockopt", &native_c_getsockopt, 3, "socket", vm->Int, "level", vm->Int, "option_name", vm->Int);
+	_doc(vm, "", "Call GETSOCKOPT(2) for an option with an int value, e.g. C_SO_ERROR");
+	_doc(vm, "%RET", "Array with 2 items: getsockopt() return value (0 on success, -1 on error), the option value: Int, null on error");
 	register_global_func(vm, 0, "c_recvfrom", &native_c_recvfrom_un, 4, "socket", vm->Int, "length", vm->Int, "flags", vm->Int, "address", vm->c_sockaddr_un);
 	register_global_func(vm, 0, "c_send", &native_c_send, 3, "socket", vm->Int, "buffer", vm->Str, "flags", vm->Int);
 
@@ -3963,6 +3980,10 @@ void vm_init(VM *vm, int argc, char **argv) {
 	E(SOCK_STREAM);
 	E(SOCK_DGRAM);
 	E(SOCK_RAW);
+
+	E(SOL_SOCKET);
+	E(SO_ERROR);
+	E(SO_TYPE);
 
 	E(MSG_OOB);
 	E(MSG_PEEK);
