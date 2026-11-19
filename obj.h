@@ -477,6 +477,7 @@ VALUE make_DIR();
 VALUE make_sockaddr();
 VALUE make_sockaddr_un();
 VALUE make_sockaddr_in();
+VALUE make_sockaddr_from_storage(struct sockaddr_storage *ss);
 // *** Add new make_MYTPE(...) functions above this line ***
 
 // GC-backed PCRE2 allocation contexts, initialized in main() (ngs.c).

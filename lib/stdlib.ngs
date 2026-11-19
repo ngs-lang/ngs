@@ -9238,6 +9238,7 @@ section "Networking" {
 	TEST s = socket(C_PF_INET, C_SOCK_STREAM); r = c_getsockname(s); c_close(s); r[0] == 0 and r[1] is c_sockaddr_in
 	TEST c_getsockname(-1) == [-1, null]
 	TEST s = socket(C_PF_INET, C_SOCK_STREAM); r = c_getsockopt(s, C_SOL_SOCKET, C_SO_TYPE); c_close(s); r == [0, C_SOCK_STREAM]
+	TEST s = socket(C_PF_INET, C_SOCK_STREAM); bind(s, c_sockaddr_in("127.0.0.1", 0)); listen(s, 1); c = socket(C_PF_INET, C_SOCK_STREAM); connect(c, getsockname(s)); r = c_accept(s); ok = r[0] >= 0 and r[1].sin_port == getsockname(c).sin_port; c_close(r[0]); c_close(c); c_close(s); ok
 
 	F myip() {
 		fetch('https://api.myip.com').ip.IPAddr()

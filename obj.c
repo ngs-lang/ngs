@@ -1255,6 +1255,22 @@ VALUE make_sockaddr_in() {
 	return v;
 }
 
+// c_sockaddr_in, c_sockaddr_un or c_sockaddr, by ss_family
+VALUE make_sockaddr_from_storage(struct sockaddr_storage *ss) {
+	VALUE addr;
+	if(ss->ss_family == AF_INET) {
+		addr = make_sockaddr_in();
+		memcpy(&GET_SOCKADDR_IN(addr), ss, sizeof(struct sockaddr_in));
+	} else if(ss->ss_family == AF_UNIX) {
+		addr = make_sockaddr_un();
+		memcpy(&GET_SOCKADDR_UN(addr), ss, sizeof(struct sockaddr_un));
+	} else {
+		addr = make_sockaddr();
+		memcpy(&GET_SOCKADDR(addr), ss, sizeof(struct sockaddr));
+	}
+	return addr;
+}
+
 
 
 VALUE resolve_instruction_pointer(VM *vm, IP ip) {

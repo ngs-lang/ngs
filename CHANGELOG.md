@@ -52,6 +52,7 @@
 * Add FCNTL(2) constants `C_F_*`, `C_FD_CLOEXEC`, `C_O_NONBLOCK`, `C_O_APPEND`
 * Add `c_getsockopt(Int, Int, Int)`
 * Add GETSOCKOPT(2) constants `C_SOL_SOCKET`, `C_SO_ERROR`, `C_SO_TYPE`
+* Add `c_accept(Int)`
 * Add `=~(CommandsPipeline, CommandsPipeline)`
 * Add experimental `{Each(K): V}` pattern
 

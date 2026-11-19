@@ -2232,16 +2232,7 @@ METHOD_RESULT native_c_getsockname METHOD_PARAMS {
 	memset(&ss, 0, sizeof(ss));
 	r = getsockname(GET_INT(argv[0]), (struct sockaddr *) &ss, &len);
 	if(r == 0) {
-		if(ss.ss_family == AF_INET) {
-			addr = make_sockaddr_in();
-			memcpy(&GET_SOCKADDR_IN(addr), &ss, sizeof(struct sockaddr_in));
-		} else if(ss.ss_family == AF_UNIX) {
-			addr = make_sockaddr_un();
-			memcpy(&GET_SOCKADDR_UN(addr), &ss, sizeof(struct sockaddr_un));
-		} else {
-			addr = make_sockaddr();
-			memcpy(&GET_SOCKADDR(addr), &ss, sizeof(struct sockaddr));
-		}
+		addr = make_sockaddr_from_storage(&ss);
 	}
 	ARRAY_ITEMS(ret)[0] = MAKE_INT(r);
 	ARRAY_ITEMS(ret)[1] = addr;
@@ -2267,6 +2258,22 @@ METHOD_RESULT native_c_listen METHOD_PARAMS {
 };
 
 // accept(int socket, struct sockaddr *restrict address, socklen_t *restrict address_len)
+METHOD_RESULT native_c_accept METHOD_PARAMS {
+	struct sockaddr_storage ss;
+	socklen_t len = sizeof(ss);
+	int r;
+	// Allocated before the call so that errno stays as accept() set it
+	VALUE ret = make_array(2), addr = MAKE_NULL;
+	memset(&ss, 0, sizeof(ss));
+	r = accept(GET_INT(argv[0]), (struct sockaddr *) &ss, &len);
+	if(r != -1) {
+		addr = make_sockaddr_from_storage(&ss);
+	}
+	ARRAY_ITEMS(ret)[0] = MAKE_INT(r);
+	ARRAY_ITEMS(ret)[1] = addr;
+	METHOD_RETURN(ret);
+}
+
 METHOD_RESULT native_c_accept_sockaddr_un METHOD_PARAMS {
 	socklen_t len = sizeof(GET_SOCKADDR_UN(argv[1]));
 	int ret = accept(GET_INT(argv[0]), (struct sockaddr *) &GET_SOCKADDR_UN(argv[1]), &len);
@@ -3396,6 +3403,9 @@ void vm_init(VM *vm, int argc, char **argv) {
 	register_global_func(vm, 0, "c_connect", &native_c_connect_Int_sockaddr_un, 2, "socket", vm->Int, "address", vm->c_sockaddr_un);
 	register_global_func(vm, 0, "c_connect", &native_c_connect_Int_sockaddr_in, 2, "socket", vm->Int, "address", vm->c_sockaddr_in);
 	register_global_func(vm, 0, "c_accept", &native_c_accept_sockaddr_un, 2, "socket", vm->Int, "address", vm->c_sockaddr_un);
+	register_global_func(vm, 0, "c_accept", &native_c_accept, 1, "socket", vm->Int);
+	_doc(vm, "", "Call ACCEPT(2)");
+	_doc(vm, "%RET", "Array with 2 items: accept() return value (the accepted socket, -1 on error), peer address: c_sockaddr or a subtype, null on error");
 	register_global_func(vm, 0, "c_getsockname", &native_c_getsockname, 1, "socket", vm->Int);
 	_doc(vm, "", "Call GETSOCKNAME(2)");
 	_doc(vm, "%RET", "Array with 2 items: getsockname() return value (0 on success, -1 on error), address: c_sockaddr or a subtype, null on error");
