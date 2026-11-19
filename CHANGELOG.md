@@ -11,6 +11,7 @@
 * Add `before_last(Str, Str)`
 * Add experimental `RecIter` for recursive iteration of data structures.
 * Add `peek(MapIter)`
+* `Result(Fun)` -> `Result(Fun, catch=Exception)` - only catch given exceptions
 * Invoke `main` in sub-namespaces, enabling local help/usage for nested CLI namespaces
 * `Arr` return values rendered as tables: now column order and name can be set via `rows.meta()[Table]`
 * Add colored TTY output to `error()`, `warn()`, `log()`, etc. Respects `NO_COLOR`. Override with `NGS_COLORS=category:N,...`.

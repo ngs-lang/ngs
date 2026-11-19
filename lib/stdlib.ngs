@@ -981,15 +981,19 @@ section "Result and friends" {
 	doc Thrown by get(Failure) as it has no value to get
 	type ResultFail(Error)
 
-	doc Runs the computation and wraps the result: a value is wrapped in Success and an exception is wrapped in Failure.
+	doc Runs the computation and wraps the result: a value is wrapped in Success and an exception matching catch is wrapped in Failure.
+	doc catch - Pattern of exceptions to wrap in Failure; other exceptions propagate. Defaults to Exception.
 	doc %RET - Success or Failure
-	F Result(fun:Fun) {
+	doc %EX - { fetch("conf.json") }.Result(FileIOFail)  # Failure if the file is unreadable; other errors propagate
+	F Result(fun:Fun, catch=Exception) {
 		try {
 			Success(fun())
-		} catch(e) {
+		} catch(e: catch) {
 			Failure(e)
 		}
 	}
+
+	TEST { { 1 / 0 }.Result(KeyNotFound) }.assert(DivisionByZero)
 
 	doc Checks whether fun(val) throws
 	doc %RET - Bool - true when fun does not throw
