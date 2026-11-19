@@ -3934,6 +3934,9 @@ void vm_init(VM *vm, int argc, char **argv) {
 	// awk '/^#define RTLD_/ {print $2}' /usr/include/x86_64-linux-gnu/bits/dlfcn.h ) > c_constants.txt
 	E(RTLD_LAZY); E(RTLD_NOW); E(RTLD_NOLOAD); /* E(RTLD_DEEPBIND); E(RTLD_GLOBAL); E(RTLD_LOCAL); E(RTLD_NODELETE); */
 
+	// --- limits.h ---
+	E(INT_MAX);
+
 	// --- man access(2) ---
 	VALUE access = make_hash(8);
 	#define A(name) set_hash_key(access, make_string(#name), MAKE_INT(name))

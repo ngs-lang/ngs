@@ -5,6 +5,10 @@ ns {
 
 	type NetworkError(Error)
 
+	doc A network operation did not finish within its timeout
+	doc timeout - the timeout that passed
+	type NetworkTimeout(NetworkError)
+
 	section "Wrappers around C functions" {
 		F _assert(code:Int, func:Str) code.assert(Not(-1), { NetworkError('Networking error', CError("net::${func}() failed")) })
 
@@ -267,6 +271,109 @@ ns {
 			F on_remote_close(cd:ClientDelegate) {
 				debug('client', 'ClientDelegate on_remote_close()')
 			}
+		}
+
+		section "TcpClient" {
+
+			doc EXPERIMENTAL. TCP connection to an IPv4 address. Made by TcpClient(), connected by connect().
+			doc address - c_sockaddr_in to connect to
+			doc sock - socket file descriptor, null when not connected
+			doc timeout - seconds (Int or Real), Duration or null (no timeout); applies to connecting. 0: do not wait.
+			type TcpClient
+
+			F _timeout_ms(timeout:Null) null
+			F _timeout_ms(timeout:Duration) _timeout_ms(timeout.seconds)
+			F _timeout_ms(timeout:Int) _timeout_ms(Real(timeout))
+			# Capped at INT_MAX / 2 ms (about 36 million years) so that adding the current time does not overflow
+			F _timeout_ms(timeout:Real) Int(min(validate(timeout, 'timeout', F non_negative(x) x >= 0.0) * 1000.0, Real(INT_MAX / 2)))
+
+			F _now_ms() c_gettimeofday().{ A[0] * 1000 + A[1] / 1000 }
+
+			F _deadline(tc:TcpClient) {
+				ms = _timeout_ms(tc.timeout)
+				ms is Null returns
+				_now_ms() + ms
+			}
+
+			# Wait until the socket has one of the events; throw NetworkTimeout when the deadline (null: none) passes first
+			F _wait(tc:TcpClient, events:Int, deadline, operation:Str) {
+				while true {
+					ms = if deadline is Null then -1 else min(max(0, deadline - _now_ms()), C_INT_MAX)
+					r = c_poll([[tc.sock, events]], ms)
+					if r[0] == -1 {
+						errno = c_errno()
+						errno == C_EINTR continues
+						throw NetworkError('Networking error', CError(errno, 'net::poll() failed'))
+					}
+					r[0] > 0 returns null
+					deadline is not Null and _now_ms() >= deadline throws NetworkTimeout("net::TcpClient ${operation} timed out").set(timeout=tc.timeout)
+				}
+			}
+
+			doc Make a TcpClient.
+			doc address - IPv4 address and port to connect to
+			doc timeout - see TcpClient type
+			doc Throws InvalidArgument if timeout is not a non-negative number, Duration or null.
+			F init(tc:TcpClient, address:c_sockaddr_in, timeout=null) {
+				tc.address = address
+				tc.timeout = validate(timeout, 'timeout', AnyOf(Null, Num, Duration))
+				_timeout_ms(tc.timeout)  # Validates: non-negative
+				tc.sock = null
+			}
+
+			doc Make a TcpClient.
+			doc address - IPv4 address to connect to, Str or IPAddr
+			doc port - TCP port
+			doc timeout - see TcpClient type
+			doc Throws InvalidArgument if timeout is not a non-negative number, Duration or null.
+			F init(tc:TcpClient, address:AnyOf(Str, IPAddr), port:Int, timeout=null) {
+				init(tc, c_sockaddr_in(address, port), timeout=timeout)
+			}
+
+			doc Connect to the TCP server. Uses CONNECT(2).
+			doc Throws InvalidArgument if tc is already connected.
+			doc Throws net::NetworkError on failure, for example when the connection is refused.
+			doc Throws net::NetworkTimeout when not connected within tc.timeout.
+			doc %RET - tc
+			doc %EX - tc = net::TcpClient("127.0.0.1", 22, timeout=2).connect()  # when a server listens on port 22
+			F connect(tc:TcpClient) {
+				tc.sock is not Null throws InvalidArgument("TcpClient is already connected.").set(tc=tc)
+				deadline = tc._deadline()
+				tc.sock = socket(C_PF_INET, C_SOCK_STREAM)
+				try {
+					flags = c_fcntl(tc.sock, C_F_GETFL, 0)._assert('fcntl')
+					c_fcntl(tc.sock, C_F_SETFL, bor(flags, C_O_NONBLOCK))._assert('fcntl')
+					if c_connect(tc.sock, tc.address) == -1 {
+						errno = c_errno()
+						# POSIX connect() [EINTR]: "the connection shall be established asynchronously", as with EINPROGRESS
+						errno not in [C_EINPROGRESS, C_EINTR] throws NetworkError('Networking error', CError(errno, 'net::connect() failed'))
+						tc._wait(C_POLLOUT, deadline, 'connect')
+						r = c_getsockopt(tc.sock, C_SOL_SOCKET, C_SO_ERROR)
+						r[0]._assert('getsockopt')
+						r[1] != 0 throws NetworkError('Networking error', CError(r[1], 'net::connect() failed'))
+					}
+					c_fcntl(tc.sock, C_F_SETFL, flags)._assert('fcntl')
+				} catch(e) {
+					c_close(tc.sock)
+					tc.sock = null
+					throw e
+				}
+				tc
+			}
+
+			doc Close a TCP connection and set the "sock" field to null. Uses CLOSE(2).
+			doc Throws InvalidArgument if tc is not connected.
+			doc Throws FileIOFail if an underlying error occurs.
+			doc %RET - tc
+			F close(tc:TcpClient) {
+				tc.sock is Null throws InvalidArgument("TcpClient is not connected. close() expects a connected TcpClient").set(tc=tc)
+				tc.sock.close()
+				tc.sock = null
+				tc
+			}
+
+			TEST s = socket(C_PF_INET, C_SOCK_STREAM); bind(s, c_sockaddr_in("127.0.0.1", 0)); listen(s, 1); tc = net::TcpClient("127.0.0.1", getsockname(s).sin_port, timeout=5).connect(); a = c_accept(s)[0]; blocking = band(c_fcntl(tc.sock, C_F_GETFL, 0), C_O_NONBLOCK) == 0; tc.close(); c_close(a); c_close(s); blocking and tc.sock is Null
+			TEST s = socket(C_PF_INET, C_SOCK_STREAM); bind(s, c_sockaddr_in("127.0.0.1", 0)); port = getsockname(s).sin_port; c_close(s); tc = net::TcpClient("127.0.0.1", port, timeout=5); try tc.connect() catch(e:net::NetworkError) e.cause.errno == C_ECONNREFUSED and tc.sock is Null
 		}
 
 		section "UnixStreamClient" {
