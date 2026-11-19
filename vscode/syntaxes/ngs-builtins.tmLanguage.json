@@ -23,7 +23,7 @@
         },
         {
           "name": "support.type.ngs",
-          "match": "\\b(?:Eachable|Eachable1|Eachable2|ElementNotFound|EmptyArrayFail|EmptyBox|EmptyEachableFail|EmptyListFail|Enum|Error|ExactPresence|Exception|Executor|Exit|ExitCodeFail|ExitException|ExpBackIter)\\b"
+          "match": "\\b(?:Each|Eachable|Eachable1|Eachable2|ElementNotFound|EmptyArrayFail|EmptyBox|EmptyEachableFail|EmptyListFail|Enum|Error|ExactPresence|Exception|Executor|Exit|ExitCodeFail|ExitException|ExpBackIter)\\b"
         },
         {
           "name": "support.type.ngs",
@@ -143,7 +143,7 @@
         },
         {
           "name": "support.function.ngs",
-          "match": "\\b(?:c_accept|c_access|c_bind|c_chdir|c_close|c_closedir|c_connect|c_dlopen|c_dup2|c_errno|c_execve|c_exit|c_ffi_call|c_ffi_prep_cif|c_fork|c_fstat|c_getpid|c_getppid|c_gettimeofday|c_gmtime|c_isatty|c_kill|c_listen|c_localtime|c_lseek|c_lstat|c_mktime|c_nanosleep|c_open|c_opendir|c_pcre2_compile|c_pcre2_match|c_pipe|c_poll|c_pow|c_pthread_attr_init|c_pthread_cond_broadcast|c_pthread_cond_destroy|c_pthread_cond_init|c_pthread_cond_signal|c_pthread_cond_wait|c_pthread_create|c_pthread_join|c_pthread_mutex_init|c_pthread_mutex_lock|c_pthread_mutex_unlock|c_pthread_mutexattr_init|c_pthread_mutexattr_settype|c_pthread_self|c_read|c_readdir|c_realpath|c_recvfrom|c_send|c_socket|c_stat|c_strcasecmp|c_strcmp|c_strerror|c_strftime|c_strptime|c_sysconf|c_time|c_waitid|c_waitpid|c_write|cached|calculate_num_cols_to_show|call|can|ceil|cell_display_width|chdir|child_fd|chr|close|close_reading_end|close_writing_end|code|collector|column|columns|compile|compute_status|config|connect|converge|copy|count|create|created)\\b(?=[ \\t]*\\()"
+          "match": "\\b(?:c_accept|c_access|c_bind|c_chdir|c_close|c_closedir|c_connect|c_dlopen|c_dup2|c_errno|c_execve|c_exit|c_ffi_call|c_ffi_prep_cif|c_fork|c_fstat|c_getpid|c_getppid|c_getsockname|c_gettimeofday|c_gmtime|c_isatty|c_kill|c_listen|c_localtime|c_lseek|c_lstat|c_mktime|c_nanosleep|c_open|c_opendir|c_pcre2_compile|c_pcre2_match|c_pipe|c_poll|c_pow|c_pthread_attr_init|c_pthread_cond_broadcast|c_pthread_cond_destroy|c_pthread_cond_init|c_pthread_cond_signal|c_pthread_cond_wait|c_pthread_create|c_pthread_join|c_pthread_mutex_init|c_pthread_mutex_lock|c_pthread_mutex_unlock|c_pthread_mutexattr_init|c_pthread_mutexattr_settype|c_pthread_self|c_read|c_readdir|c_realpath|c_recvfrom|c_send|c_socket|c_stat|c_strcasecmp|c_strcmp|c_strerror|c_strftime|c_strptime|c_sysconf|c_time|c_waitid|c_waitpid|c_write|cached|calculate_num_cols_to_show|call|can|ceil|cell_display_width|chdir|child_fd|chr|close|close_reading_end|close_writing_end|code|collector|column|columns|compile|compute_status|config|connect|converge|copy|count|create|created)\\b(?=[ \\t]*\\()"
         },
         {
           "name": "support.function.ngs",

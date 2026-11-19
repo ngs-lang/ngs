@@ -48,8 +48,10 @@
 * Add `c_getsockname(Int)` - local address of a socket (GETSOCKNAME(2))
 * Add `getsockname(Int)` - local address of a socket
 * Add `=~(CommandsPipeline, CommandsPipeline)`
+* Add experimental `{Each(K): V}` pattern
 
 ### Fixes and improvements
+* Fix Hash pattern with a pattern key throwing on non-Str keys
 * Fix `escape_bash()` losing backslashes; it now single-quotes, without external programs (faster `log:`)
 * Faster compilation of large files
 * `retry()` sleeps in-process instead of running external `sleep`

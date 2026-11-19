@@ -1322,6 +1322,16 @@ section "=~ Matching" {
 	TEST (collector/0 {"a": 1, "b": [2,3]} =~ AtPath(Branch(Any), Int -> collect(X))) == 6
 	TEST (collector/0 {"a": 1, "b": [2,3]} =~ AtPath(Any, Int -> collect(X))) == 1
 
+	section "Each" {
+		doc Hash pattern key. x =~ {Each(K): V} matches when every key of x matching K has a value matching V. No matching keys is a match.
+		doc %EX - ({"a": 1, "b": 1, "c": "x"}) =~ ({Each(AnyOf("a", "b")): Int})
+		doc %EX - ({"a": 1, "b": "x"}) !~ ({Each(AnyOf("a", "b")): Int})
+		doc %EX - ({"c": "x"}) =~ ({Each(AnyOf("a", "b")): Int})
+		doc %STATUS - experimental
+		type Each
+		F init(e:Each, pattern) e.pattern = pattern
+	}
+
 	section "Transformed" {
 		doc Check for pattern against transformed value
 		doc %EX - "abc" =~ Transformed(len, 3)
@@ -1332,7 +1342,11 @@ section "=~ Matching" {
 		TEST m = "abc" =~ Transformed(len, Capture(Int)); m.matches == [3]
 	}
 
-	doc Checks whether object fields named after h hash keys match (=~) the corresponding hash values.
+	doc Checks whether object fields (or Hash keys) named after h keys match (=~) the corresponding h values.
+	doc Key of type Str, Int or Real: the field must exist (unless the value is IfExists) and match.
+	doc Key that is a pattern (other than Branch or Each): some field whose name matches the key must match.
+	doc Key that is Each(pattern): every field whose name matches the pattern must match.
+	doc Key that is Branch(pattern): every field whose name matches the pattern is tried, always matches.
 	doc Inspired by underscorejs' "matcher"
 	F =~(x, h:Hash, mc:MatchContext) {
 		# TODO: Maybe some better detection of x interface required (instead of Eachable2/NormalTypeInstance):
@@ -1344,25 +1358,23 @@ section "=~ Matching" {
 
 		mc.deeper({
 			h.all(F(pat_k, pat_v) {
-				if (=~)(pat_k, AnyOf(Str, Int, Real), mc) {
+				if (pat_k is Str) or (pat_k is Int) or (pat_k is Real) {
 					pat_k in x returns (=~)(x.key_access_func(pat_k), pat_v, mc.set_last_path_element(pat_k))
-					pat_v is IfExists
-				} else {
-					assert(pat_v, Not(IfExists), NotImplemented('IfExists value only works with keys of types: Str, Int, Real'))
-					if x_keys is Null {
-						x_keys = x.Hash().keys()
-					}
-					if pat_k is Branch {
-						x_keys.each(F(k) {
-							(=~)(k, pat_k.pattern, mc) and (=~)(x.(k), pat_v, mc.set_last_path_element(k))
-						})
-						return true # TODO: not sure it's correct
-					}
-					# TODO: should be all()?
-					x_keys.any(F(k) {
-						(=~)(k, pat_k, mc) and (=~)(x.(k), pat_v, mc.set_last_path_element(k))
-					})
+					return pat_v is IfExists
 				}
+				assert(pat_v, Not(IfExists), NotImplemented('IfExists value only works with keys of types: Str, Int, Real'))
+				if x_keys is Null {
+					x_keys = x.Hash().keys()
+				}
+				F value_matches(k) (=~)(x.key_access_func(k), pat_v, mc.set_last_path_element(k))
+				if pat_k is Branch {
+					x_keys.each(F(k) (=~)(k, pat_k.pattern, mc) and value_matches(k))
+					return true # TODO: not sure it's correct
+				}
+				if pat_k is Each {
+					return x_keys.all(F(k) not((=~)(k, pat_k.pattern, mc)) or value_matches(k))
+				}
+				x_keys.any(F(k) (=~)(k, pat_k, mc) and value_matches(k))
 			})
 		})
 	}
@@ -1378,6 +1390,9 @@ section "=~ Matching" {
 	TEST type T; T().set(a=1) !~ {"b": 1}
 	TEST (collector/0 {"a1": 1, "a2": 2, "b1": 10} =~ {Branch(/^a/): Int -> collect(X) }) == 3
 	TEST (collector/0 {"a1": 1, "a2": 2, "b1": 10} =~ {/^a/: Int -> collect(X) }) == 1
+	TEST ({1: "x"}) =~ ({Int: Str})
+	TEST ({"a": 1, "b": 1, "c": "x"}) =~ ({Each(AnyOf("a", "b")): Int})
+	TEST ({"c": "x"}) =~ ({Each(AnyOf("a", "b")): Int})
 
 	doc Checks that
 	doc 1. The x is Eachable1 but not Str or Int
