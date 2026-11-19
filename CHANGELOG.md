@@ -47,6 +47,8 @@
 * Add `C_AF_UNIX` and `C_AF_INET` - address families, as in `sa_family`
 * Add `c_getsockname(Int)` - local address of a socket (GETSOCKNAME(2))
 * Add `getsockname(Int)` - local address of a socket
+* Add `c_fcntl(Int, Int, Int)`
+* Add FCNTL(2) constants `C_F_*`, `C_FD_CLOEXEC`, `C_O_NONBLOCK`, `C_O_APPEND`
 * Add `=~(CommandsPipeline, CommandsPipeline)`
 * Add experimental `{Each(K): V}` pattern
 

@@ -1710,6 +1710,10 @@ METHOD_RESULT native_c_ffi_call EXT_METHOD_PARAMS {
 }
 // WIP - end
 
+METHOD_RESULT native_c_fcntl_int_int_int METHOD_PARAMS {
+	METHOD_RETURN(MAKE_INT(fcntl(GET_INT(argv[0]), GET_INT(argv[1]), (int) GET_INT(argv[2]))));
+}
+
 METHOD_RESULT native_c_access METHOD_PARAMS {
 	METHOD_RETURN(MAKE_INT(access(obj_to_cstring(argv[0]), GET_INT(argv[1]))));
 }
@@ -3307,6 +3311,9 @@ void vm_init(VM *vm, int argc, char **argv) {
 	register_global_func(vm, 0, "c_dup2",   &native_c_dup2_int_int,    2, "oldfd",    vm->Int, "newfd", vm->Int);
 	_doc(vm, "", "Duplicate a file descriptor. Uses DUP2(2).");
 	_doc(vm, "%RET", "Int - file descriptor or -1");
+	register_global_func(vm, 0, "c_fcntl",  &native_c_fcntl_int_int_int, 3, "fd",     vm->Int, "cmd",   vm->Int, "arg", vm->Int);
+	_doc(vm, "", "Control a file descriptor, with an int argument, e.g. C_F_GETFL, C_F_SETFL. Uses FCNTL(2).");
+	_doc(vm, "%RET", "Int - fcntl() return value or -1");
 	register_global_func(vm, 0, "c_open",   &native_c_open_str_str,    2, "pathname", vm->Str, "flags", vm->Str);
 	_doc(vm, "", "Open a file. Uses OPEN(2).");
 	_doc(vm, "flags", "r - O_RDONLY; w - O_WRONLY | O_CREAT | O_TRUNC; a - O_WRONLY | O_CREAT | O_APPEND");
@@ -3926,6 +3933,10 @@ void vm_init(VM *vm, int argc, char **argv) {
 	E(P_PID); E(P_PGID); E(P_ALL);
 	E(WEXITED); E(WSTOPPED); E(WCONTINUED); E(WNOWAIT);
 	E(CLD_EXITED); E(CLD_KILLED); E(CLD_DUMPED); E(CLD_TRAPPED); E(CLD_STOPPED); E(CLD_CONTINUED);
+
+	// --- man 2 fcntl ---
+	E(F_GETFL); E(F_SETFL); E(F_GETFD); E(F_SETFD); E(F_DUPFD); E(F_DUPFD_CLOEXEC);
+	E(FD_CLOEXEC); E(O_NONBLOCK); E(O_APPEND);
 
 	// --- pthread ---
 	E(PTHREAD_MUTEX_RECURSIVE);
