@@ -56,6 +56,7 @@
 * Fix `for(i;n)` and `for(init;cond;incr)` loops over 32 KB of bytecode aborting the compiler
 * Add `peek(RangeIter)` - fixes `skip(pattern)` on `RangeIter`
 * Fix `Str(HashIter)` always showing index 0
+* Fix `#` between `switch`/`cond` syntax error
 * Workaround for broken `TmpDir`
 * Migrate from EOL PCRE1 (`libpcre3-dev`) to PCRE2 (`libpcre2-dev`). Regex constants are now `C_PCRE2_*` (`C_PCRE_*` removed). `RegExp#newline` field.
 * Fix regex patterns containing a NUL byte being silently truncated at the NUL.

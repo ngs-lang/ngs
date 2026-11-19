@@ -164,6 +164,9 @@ TEST F g(x) "base"; F g(x:Int) { for i in 2 { s = super; continue }; s(x) }; g(1
 # === Code-syntax constructs at the top level of a file (commands syntax), via compile()
 TEST load(compile('try { throw Error("x") } catch(e:Error) { 2 }', "t"), "t")() == 2
 TEST load(compile("cond {\n  false 1\n  true 2\n}", "t"), "t")() == 2
+TEST load(compile("cond {\n  false 1\n  # c\n  true 2\n}", "t"), "t")() == 2
+TEST load(compile("switch 2 {\n  1 10\n  # c\n  2 20\n}", "t"), "t")() == 20
+TEST load(compile("cond {\n  false 1\n  true 2\n  # c\n}", "t"), "t")() == 2
 TEST load(compile("collector/0 { collect(5) }", "t"), "t")() == 5
 TEST try load(compile('throw Error("top")', "t"), "t")() catch(e:Error) e.message == "top"
 TEST load(compile("[1, 2].len()", "t"), "t")() == 2
