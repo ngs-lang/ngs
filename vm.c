@@ -5214,6 +5214,16 @@ do_jump:
 							goto main_loop;
 		case OP_HASH_UPDATE:
 							EXPECT_STACK_DEPTH(2);
+							if(!IS_HASH(FIRST)) {
+								VALUE exc;
+								THIS_FRAME.last_ip = ip;
+								exc = make_normal_type_instance(vm->InvalidArgument);
+								set_normal_type_instance_field(exc, make_string("message"), make_string("Hash splat (**) of a non-Hash"));
+								set_normal_type_instance_field(exc, make_string("given"), FIRST);
+								set_normal_type_instance_field(exc, make_string("backtrace"), make_backtrace(vm, ctx));
+								*result = exc;
+								goto exception;
+							}
 							update_hash(SECOND, FIRST);
 							REMOVE_TOP_NOCHECK;
 							goto main_loop;

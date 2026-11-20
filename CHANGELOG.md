@@ -62,6 +62,7 @@
 * Add experimental `{Each(K): V}` pattern
 
 ### Fixes and improvements
+* Fix `f(**x)` on non-Hash throws `InvalidArgument` now instead of crashing
 * Fix Hash pattern with a pattern key throwing on non-Str keys
 * Fix `escape_bash()` losing backslashes; it now single-quotes, without external programs (faster `log:`)
 * Faster compilation of large files
