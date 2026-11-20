@@ -462,7 +462,7 @@ ns {
 				server = socket(C_PF_INET, C_SOCK_STREAM)
 				bind(server, c_sockaddr_in("127.0.0.1", 0))
 				listen(server, 1)
-				client = net::TcpClient("127.0.0.1", getsockname(server).sin_port, timeout=5).connect()
+				client = TcpClient("127.0.0.1", getsockname(server).sin_port, timeout=5).connect()
 				accept(server).apply(F(conn, peer) {
 					band(c_fcntl(client.sock, C_F_GETFL, 0), C_O_NONBLOCK).assert(0, "connect() leaves the socket blocking")
 					client.close()
@@ -478,8 +478,8 @@ ns {
 				bind(sock, c_sockaddr_in("127.0.0.1", 0))
 				port = getsockname(sock).sin_port
 				close(sock)
-				client = net::TcpClient("127.0.0.1", port, timeout=5)
-				e = { client.connect() }.assert(net::NetworkError, "connect() to a port with no listener throws")
+				client = TcpClient("127.0.0.1", port, timeout=5)
+				e = { client.connect() }.assert(NetworkError, "connect() to a port with no listener throws")
 				e.cause.errno.assert(C_ECONNREFUSED, "connect() fails with ECONNREFUSED")
 				client.sock.assert(Null, "a failed connect() leaves sock null")
 			}
@@ -488,7 +488,7 @@ ns {
 				server = socket(C_PF_INET, C_SOCK_STREAM)
 				bind(server, c_sockaddr_in("127.0.0.1", 0))
 				listen(server, 1)
-				client = net::TcpClient("127.0.0.1", getsockname(server).sin_port, timeout=5).connect()
+				client = TcpClient("127.0.0.1", getsockname(server).sin_port, timeout=5).connect()
 				accept(server).apply(F(conn, peer) {
 					send(conn, "SSH-2.0")
 					client.read(4).assert("SSH-", "read(4) returns exactly 4 bytes")
@@ -502,7 +502,7 @@ ns {
 				server = socket(C_PF_INET, C_SOCK_STREAM)
 				bind(server, c_sockaddr_in("127.0.0.1", 0))
 				listen(server, 1)
-				client = net::TcpClient("127.0.0.1", getsockname(server).sin_port, timeout=5).connect()
+				client = TcpClient("127.0.0.1", getsockname(server).sin_port, timeout=5).connect()
 				accept(server).apply(F(conn, peer) {
 					send(conn, "ab")
 					close(conn)
@@ -516,10 +516,10 @@ ns {
 				server = socket(C_PF_INET, C_SOCK_STREAM)
 				bind(server, c_sockaddr_in("127.0.0.1", 0))
 				listen(server, 1)
-				client = net::TcpClient("127.0.0.1", getsockname(server).sin_port, timeout=0.1).connect()
+				client = TcpClient("127.0.0.1", getsockname(server).sin_port, timeout=0.1).connect()
 				accept(server).apply(F(conn, peer) {
 					send(conn, "abc")
-					e = { client.read(10) }.assert(net::NetworkTimeout, "read(10) with 3 bytes available times out")
+					e = { client.read(10) }.assert(NetworkTimeout, "read(10) with 3 bytes available times out")
 					e.data.assert("abc", "the timeout carries the data read so far")
 					client.close()
 					close(conn)
