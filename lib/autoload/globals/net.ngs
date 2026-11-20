@@ -18,11 +18,13 @@ ns {
 			while true {
 				try {
 					return body()
-				} catch(intr:CError) {
-					guard intr.errno = C_EINTR
+				} catch(e:NetworkError) {
+					guard e =~ {'cause': AllOf(CError, {'errno': C_EINTR})}
 				}
 			}
 		}
+
+		TEST net::tests::while_eintr_retries(); true
 
 		global socket
 		F socket(domain:Int, type:Int, protocol:Int=0) c_socket(domain, type, protocol)._assert('socket').assert(X>0)
@@ -71,11 +73,12 @@ ns {
 
 		global recvfrom
 		F recvfrom(sock:Int, length:Int, flags:Int, address:c_sockaddr) {
-			ret = _while_eintr({
-				c_recvfrom(sock, length, flags, address)
+			_while_eintr({
+				c_recvfrom(sock, length, flags, address).{
+					A[0]._assert('recvfrom')
+					A[1]
+				}
 			})
-			ret[0]._assert('recvfrom')
-			ret[1]
 		}
 
 		global listen
@@ -458,6 +461,19 @@ ns {
 		}
 
 		tests = ns {
+			F while_eintr_retries() {
+				calls = 0
+				result = _while_eintr({
+					calls += 1
+					if calls == 1 {
+						throw NetworkError('Networking error', CError(C_EINTR, 'net::accept() failed'))
+					}
+					'done'
+				})
+				result.assert('done', "_while_eintr() returns the body's result after an EINTR")
+				calls.assert(2, "_while_eintr() calls the body again after an EINTR")
+			}
+
 			F tcp_client_connect_close() {
 				server = socket(C_PF_INET, C_SOCK_STREAM)
 				bind(server, c_sockaddr_in("127.0.0.1", 0))
