@@ -28,6 +28,7 @@ TEST F f(*a) a; f(*[]) == []
 TEST F f(**kw) kw; f(*[]) == {}
 
 TEST { echo(**3) }.assert(InvalidArgument, "Hash splat of a non-Hash throws")
+TEST code = "F f() {\n\t[].len()\n\tx\n\tx = 1\n}\nf()"; e = { load(compile(code, "<bt>"), "<bt>")() }.assert(UndefinedLocalVar, "Use before assignment throws"); (e.backtrace.frames[-1].ip - 1).resolve_instruction_pointer().first_line.assert(3, "Backtrace top frame is the throwing line"); true
 
 TEST F construct(x:Int) F() x; f1=construct(1); f2=construct(2); (f1==f1) and (f1!=f2)
 TEST 1.1 < 1.11

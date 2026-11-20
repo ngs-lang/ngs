@@ -162,15 +162,21 @@ char *opcodes_names[] = {
 #define ARG_GVI ARG(gvi, GLOBAL_VAR_INDEX);
 #define ARG_UVI ARG(uvi, UPVAR_INDEX);
 
+// Main loop (vm_run) counterpart of THROW_EXCEPTION_INSTANCE()
+#define MAIN_LOOP_THROW_EXCEPTION_INSTANCE(e) { \
+	THIS_FRAME.last_ip = ip; \
+	set_normal_type_instance_field(e, make_string("backtrace"), make_backtrace(vm, ctx)); \
+	*result = e; \
+	goto exception; \
+}
+
 #define PUSH_METHOD_EXC(msg, dst, fn) \
 	VALUE e; \
 	e = make_normal_type_instance(vm->InvalidArgument); \
 	set_normal_type_instance_field(e, make_string("message"), make_string(msg)); \
-	set_normal_type_instance_field(e, make_string("backtrace"), make_backtrace(vm, ctx)); \
 	set_normal_type_instance_field(e, make_string("target"), dst); \
 	set_normal_type_instance_field(e, make_string("method"), fn); \
-	*result = e; \
-	goto exception;
+	MAIN_LOOP_THROW_EXCEPTION_INSTANCE(e);
 
 #define PUSH_METHOD(dst, fn) \
 	if(IS_NGS_TYPE(dst)) { \
@@ -4761,7 +4767,6 @@ main_loop:
 									exc = make_normal_type_instance(vm->GlobalNotFound);
 									set_normal_type_instance_field(exc, make_string("name"), make_string(vm->globals_names[gvi]));
 									set_normal_type_instance_field(exc, make_string("index"), MAKE_INT(gvi));
-									set_normal_type_instance_field(exc, make_string("backtrace"), make_backtrace(vm, ctx));
 									if(mr == METHOD_EXCEPTION) {
 										set_normal_type_instance_field(exc, make_string("cause"), *result);
 									} else {
@@ -4772,8 +4777,7 @@ main_loop:
 											set_normal_type_instance_field(exc, make_string("extra_info"), make_string("Additionally, global_not_found_handler() failed to provide the global"));
 										}
 									}
-									*result = exc;
-									goto exception;
+									MAIN_LOOP_THROW_EXCEPTION_INSTANCE(exc);
 								}
 							}
 							// dump_titled(stderr, "FETCH_GLOBAL", GLOBALS[gvi]);
@@ -4797,9 +4801,7 @@ main_loop:
 								exc = make_normal_type_instance(vm->UndefinedLocalVar);
 								set_normal_type_instance_field(exc, make_string("name"), CLOSURE_OBJ_LOCALS(THIS_FRAME_CLOSURE)[lvi]);
 								set_normal_type_instance_field(exc, make_string("index"), MAKE_INT(lvi));
-								set_normal_type_instance_field(exc, make_string("backtrace"), make_backtrace(vm, ctx));
-								*result = exc;
-								goto exception;
+								MAIN_LOOP_THROW_EXCEPTION_INSTANCE(exc);
 							}
 							PUSH(LOCALS[lvi]);
 							goto main_loop;
@@ -4822,12 +4824,12 @@ main_loop:
 								goto exception;
 							}
 							if(mr == METHOD_ARGS_MISMATCH) {
-								*result = make_normal_type_instance(vm->ArgsMismatch);
-								set_normal_type_instance_field(*result, make_string("message"), make_string("Arguments did not match"));
-								set_normal_type_instance_field(*result, make_string("callable"), callable);
-								SET_EXCEPTION_ARGS_KWARGS(*result, GET_INT(v), &ctx->stack[ctx->stack_ptr-GET_INT(v)]);
-								set_normal_type_instance_field(*result, make_string("backtrace"), make_backtrace(vm, ctx));
-								goto exception;
+								VALUE exc;
+								exc = make_normal_type_instance(vm->ArgsMismatch);
+								set_normal_type_instance_field(exc, make_string("message"), make_string("Arguments did not match"));
+								set_normal_type_instance_field(exc, make_string("callable"), callable);
+								SET_EXCEPTION_ARGS_KWARGS(exc, GET_INT(v), &ctx->stack[ctx->stack_ptr-GET_INT(v)]);
+								MAIN_LOOP_THROW_EXCEPTION_INSTANCE(exc);
 							}
 							assert(mr == METHOD_OK);
 							REMOVE_TOP_N(GET_INT(v));
@@ -4870,9 +4872,7 @@ main_loop:
 									exc = make_normal_type_instance(vm->MethodNotFound);
 									set_normal_type_instance_field(exc, make_string("callable"), callable);
 									SET_EXCEPTION_ARGS_KWARGS(exc, OBJ_LEN(ctx->stack[ctx->stack_ptr-1]), ARRAY_ITEMS(ctx->stack[ctx->stack_ptr-1]));
-									set_normal_type_instance_field(exc, make_string("backtrace"), make_backtrace(vm, ctx));
-									*result = exc;
-									goto exception;
+									MAIN_LOOP_THROW_EXCEPTION_INSTANCE(exc);
 								}
 								dump_titled(stderr, "Failed argument array", ctx->stack[ctx->stack_ptr-1]);
 								dump_titled(stderr, "Failed callable / 3", callable);
@@ -4993,9 +4993,7 @@ do_jump:
 										VALUE exc;
 										exc = make_normal_type_instance(vm->InvalidArgument);
 										set_normal_type_instance_field(exc, make_string("message"), make_string("String interpolation requires all components to be strings"));
-										set_normal_type_instance_field(exc, make_string("backtrace"), make_backtrace(vm, ctx));
-										*result = exc;
-										goto exception;
+										MAIN_LOOP_THROW_EXCEPTION_INSTANCE(exc);
 									}
 								}
 								v = join_strings(string_components_count, &(ctx->stack[ctx->stack_ptr-string_components_count]));
@@ -5051,9 +5049,7 @@ do_jump:
 								// set_normal_type_instance_field(exc, make_string("name"), CLOSURE_OBJ_LOCALS(THIS_FRAME_CLOSURE)[lvi]);
 								set_normal_type_instance_field(exc, make_string("level"), MAKE_INT(uvi));
 								set_normal_type_instance_field(exc, make_string("index"), MAKE_INT(lvi));
-								set_normal_type_instance_field(exc, make_string("backtrace"), make_backtrace(vm, ctx));
-								*result = exc;
-								goto exception;
+								MAIN_LOOP_THROW_EXCEPTION_INSTANCE(exc);
 							}
 
 							PUSH(UPLEVELS[uvi][lvi]);
@@ -5216,13 +5212,10 @@ do_jump:
 							EXPECT_STACK_DEPTH(2);
 							if(!IS_HASH(FIRST)) {
 								VALUE exc;
-								THIS_FRAME.last_ip = ip;
 								exc = make_normal_type_instance(vm->InvalidArgument);
 								set_normal_type_instance_field(exc, make_string("message"), make_string("Hash splat (**) of a non-Hash"));
 								set_normal_type_instance_field(exc, make_string("given"), FIRST);
-								set_normal_type_instance_field(exc, make_string("backtrace"), make_backtrace(vm, ctx));
-								*result = exc;
-								goto exception;
+								MAIN_LOOP_THROW_EXCEPTION_INSTANCE(exc);
 							}
 							update_hash(SECOND, FIRST);
 							REMOVE_TOP_NOCHECK;
@@ -5251,9 +5244,7 @@ do_jump:
 								// TODO: better exception type than MethodNotFound
 								exc = make_normal_type_instance(vm->MethodNotFound);
 								set_normal_type_instance_field(exc, make_string("message"), make_string("Using super where callable is not an array"));
-								set_normal_type_instance_field(exc, make_string("backtrace"), make_backtrace(vm, ctx));
-								*result = exc;
-								goto exception;
+								MAIN_LOOP_THROW_EXCEPTION_INSTANCE(exc);
 							}
 		case OP_MAKE_MULTIMETHOD:
 							PUSH(make_multimethod());
@@ -5282,9 +5273,7 @@ stack_overflow_exception:
 		VALUE exc;
 		exc = make_normal_type_instance(vm->StackOverflow);
 		set_normal_type_instance_field(exc, make_string("message"), make_string("Stack Overflow"));
-		set_normal_type_instance_field(exc, make_string("backtrace"), make_backtrace(vm, ctx));
-		*result = exc;
-		// goto exception
+		MAIN_LOOP_THROW_EXCEPTION_INSTANCE(exc);
 	}
 
 exception:
