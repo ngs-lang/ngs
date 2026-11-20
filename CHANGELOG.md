@@ -48,13 +48,16 @@
 * Add `C_AF_UNIX` and `C_AF_INET` - address families, as in `sa_family`
 * Add `c_getsockname(Int)` - local address of a socket (GETSOCKNAME(2))
 * Add `getsockname(Int)` - local address of a socket
+* Add `getsockopt(Int, Int, Int)`
+* Add `accept(Int)`
 * Add `c_fcntl(Int, Int, Int)`
 * Add FCNTL(2) constants `C_F_*`, `C_FD_CLOEXEC`, `C_O_NONBLOCK`, `C_O_APPEND`
 * Add `c_getsockopt(Int, Int, Int)`
-* Add GETSOCKOPT(2) constants `C_SOL_SOCKET`, `C_SO_ERROR`, `C_SO_TYPE`
+* Add GETSOCKOPT(2) constants `C_SOL_SOCKET`, `C_SO_ERROR`, `C_SO_TYPE`, `C_SO_RCVBUF`
 * Add `c_accept(Int)`
 * Add `C_INT_MAX`
 * Add experimental `net::TcpClient`
+* Add `read(net::TcpClient)`
 * Add `=~(CommandsPipeline, CommandsPipeline)`
 * Add experimental `{Each(K): V}` pattern
 

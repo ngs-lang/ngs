@@ -3,6 +3,7 @@ ns {
 	# Work in progress!
 	# Flimsy code, needs refactor!
 
+	doc data - read(TcpClient) only: the bytes read before the error
 	type NetworkError(Error)
 
 	doc A network operation did not finish within its timeout
@@ -52,6 +53,19 @@ ns {
 			ret[1]
 		}
 
+		global getsockopt
+		doc Get a socket option, using GETSOCKOPT(2). Throws net::NetworkError on failure.
+		doc socket - socket file descriptor, as returned by socket()
+		doc level - protocol level, for example C_SOL_SOCKET
+		doc option_name - option, for example C_SO_ERROR
+		doc %RET - Int
+		doc %EX - s = socket(C_PF_INET, C_SOCK_STREAM)
+		doc %EX - getsockopt(s, C_SOL_SOCKET, C_SO_TYPE) == C_SOCK_STREAM
+		F getsockopt(socket:Int, level:Int, option_name:Int) c_getsockopt(socket, level, option_name).{
+			A[0]._assert('getsockopt').assert(0)
+			A[1]
+		}
+
 		TEST s = socket(C_PF_INET, C_SOCK_STREAM); bind(s, c_sockaddr_in("127.0.0.1", 0)); getsockname(s).sin_port > 0
 		TEST d=TmpDir(); block b { b.finally({ $(rm -rf $d) }); s = socket(C_PF_UNIX, C_SOCK_DGRAM); bind(s, c_sockaddr_un("${d}/sock_test")); getsockname(s).sun_path == "${d}/sock_test" }
 
@@ -70,6 +84,20 @@ ns {
 		global accept
 		F accept(sock:Int, address:c_sockaddr) _while_eintr({
 			c_accept(sock, address)._assert('accept')
+		})
+
+		doc Accept a connection on a listening socket, using ACCEPT(2). Throws net::NetworkError on failure.
+		doc socket - socket file descriptor, as returned by socket()
+		doc %RET - Arr: [fd, address] - the connection's file descriptor and the peer address (c_sockaddr or a subtype)
+		doc %EX - s = socket(C_PF_INET, C_SOCK_STREAM)
+		doc %EX - bind(s, c_sockaddr_in("127.0.0.1", 0))
+		doc %EX - listen(s, 1)
+		doc %EX - fd = accept(s)[0]  # waits for a client to connect
+		F accept(socket:Int) _while_eintr({
+			c_accept(socket).{
+				A[0]._assert('accept')
+				A
+			}
 		})
 
 		global send
@@ -278,7 +306,7 @@ ns {
 			doc EXPERIMENTAL. TCP connection to an IPv4 address. Made by TcpClient(), connected by connect().
 			doc address - c_sockaddr_in to connect to
 			doc sock - socket file descriptor, null when not connected
-			doc timeout - seconds (Int or Real), Duration or null (no timeout); applies to connecting. 0: do not wait.
+			doc timeout - seconds (Int or Real), Duration or null (no timeout); applies to connecting and to each read(). 0: do not wait.
 			type TcpClient
 
 			F _timeout_ms(timeout:Null) null
@@ -295,8 +323,12 @@ ns {
 				_now_ms() + ms
 			}
 
+			F _assert_time_left(tc:TcpClient, deadline:AnyOf(Int, Null), operation:Str) {
+				deadline is not Null and _now_ms() >= deadline throws NetworkTimeout("net::TcpClient ${operation} timed out").set(timeout=tc.timeout)
+			}
+
 			# Wait until the socket has one of the events; throw NetworkTimeout when the deadline (null: none) passes first
-			F _wait(tc:TcpClient, events:Int, deadline, operation:Str) {
+			F _wait(tc:TcpClient, events:Int, deadline:AnyOf(Int, Null), operation:Str) {
 				while true {
 					ms = if deadline is Null then -1 else min(max(0, deadline - _now_ms()), C_INT_MAX)
 					r = c_poll([[tc.sock, events]], ms)
@@ -306,7 +338,7 @@ ns {
 						throw NetworkError('Networking error', CError(errno, 'net::poll() failed'))
 					}
 					r[0] > 0 returns null
-					deadline is not Null and _now_ms() >= deadline throws NetworkTimeout("net::TcpClient ${operation} timed out").set(timeout=tc.timeout)
+					tc._assert_time_left(deadline, operation)
 				}
 			}
 
@@ -348,9 +380,8 @@ ns {
 						# POSIX connect() [EINTR]: "the connection shall be established asynchronously", as with EINPROGRESS
 						errno not in [C_EINPROGRESS, C_EINTR] throws NetworkError('Networking error', CError(errno, 'net::connect() failed'))
 						tc._wait(C_POLLOUT, deadline, 'connect')
-						r = c_getsockopt(tc.sock, C_SOL_SOCKET, C_SO_ERROR)
-						r[0]._assert('getsockopt')
-						r[1] != 0 throws NetworkError('Networking error', CError(r[1], 'net::connect() failed'))
+						err = getsockopt(tc.sock, C_SOL_SOCKET, C_SO_ERROR)
+						err != 0 throws NetworkError('Networking error', CError(err, 'net::connect() failed'))
 					}
 					c_fcntl(tc.sock, C_F_SETFL, flags)._assert('fcntl')
 				} catch(e) {
@@ -366,14 +397,135 @@ ns {
 			doc Throws FileIOFail if an underlying error occurs.
 			doc %RET - tc
 			F close(tc:TcpClient) {
-				tc.sock is Null throws InvalidArgument("TcpClient is not connected. close() expects a connected TcpClient").set(tc=tc)
+				tc.sock is Null throws InvalidArgument("TcpClient is not connected.").set(tc=tc)
 				tc.sock.close()
 				tc.sock = null
 				tc
 			}
 
-			TEST s = socket(C_PF_INET, C_SOCK_STREAM); bind(s, c_sockaddr_in("127.0.0.1", 0)); listen(s, 1); tc = net::TcpClient("127.0.0.1", getsockname(s).sin_port, timeout=5).connect(); a = c_accept(s)[0]; blocking = band(c_fcntl(tc.sock, C_F_GETFL, 0), C_O_NONBLOCK) == 0; tc.close(); c_close(a); c_close(s); blocking and tc.sock is Null
-			TEST s = socket(C_PF_INET, C_SOCK_STREAM); bind(s, c_sockaddr_in("127.0.0.1", 0)); port = getsockname(s).sin_port; c_close(s); tc = net::TcpClient("127.0.0.1", port, timeout=5); try tc.connect() catch(e:net::NetworkError) e.cause.errno == C_ECONNREFUSED and tc.sock is Null
+			global read
+			doc Read from a TCP connection, waiting at most tc.timeout for the whole read. Uses READ(2).
+			doc count - number of bytes to read. null: read all till server closes the connection.
+			doc Throws InvalidArgument if tc is not connected or count is not positive.
+			doc Throws net::NetworkError on failure, net::NetworkTimeout when the read does not finish within tc.timeout. Their data field has the bytes read so far.
+			doc %RET - Str
+			doc %EX - net::TcpClient("127.0.0.1", 22, timeout=2).connect().read(4)  # "SSH-" when an SSH server listens on port 22
+			F read(tc:TcpClient, count:AnyOf(Int, Null)=null) {
+				tc.sock is Null throws InvalidArgument("TcpClient is not connected.").set(tc=tc)
+				count is Int and count <= 0 throws InvalidArgument("read(tc, count) - count must be positive").set(count=count)
+				deadline = tc._deadline()
+				chunks = []
+				to_read = count
+				late = false
+				try {
+					# Chunk size: the receive buffer size, which one read(2) normally does not exceed; c_read() allocates the size it is given
+					max_chunk = getsockopt(tc.sock, C_SOL_SOCKET, C_SO_RCVBUF)
+					block eof {
+						while to_read is Null or to_read > 0 {
+							tc._wait(C_POLLIN, deadline, 'read')
+							c_read(tc.sock, min(to_read or max_chunk, max_chunk)).apply(F(n, data) {
+								if n == 0 {
+									eof.return()
+								}
+								if n < 0 {
+									errno = c_errno()
+									errno == C_EINTR returns
+									throw NetworkError('Networking error', CError(errno, 'net::read() failed'))
+								}
+								chunks.push(data)
+								if to_read is not Null {
+									to_read -= n
+								}
+								# Past the deadline only the end of the stream may follow: a sender that never pauses must not extend the read
+								if late and (to_read is Null or to_read > 0) {
+									tc._assert_time_left(deadline, 'read')
+								}
+								late = deadline is not Null and _now_ms() >= deadline
+							})
+						}
+					}
+				} catch(e:NetworkError) {
+					throw e.set(data=chunks.join(''))
+				}
+				chunks.join('')
+			}
+
+			TEST net::tests::tcp_client_connect_close(); true
+			TEST net::tests::tcp_client_connect_refused(); true
+			TEST net::tests::tcp_client_read_count(); true
+			TEST net::tests::tcp_client_read_eof(); true
+			TEST net::tests::tcp_client_read_timeout(); true
+		}
+
+		tests = ns {
+			F tcp_client_connect_close() {
+				server = socket(C_PF_INET, C_SOCK_STREAM)
+				bind(server, c_sockaddr_in("127.0.0.1", 0))
+				listen(server, 1)
+				client = net::TcpClient("127.0.0.1", getsockname(server).sin_port, timeout=5).connect()
+				accept(server).apply(F(conn, peer) {
+					band(c_fcntl(client.sock, C_F_GETFL, 0), C_O_NONBLOCK).assert(0, "connect() leaves the socket blocking")
+					client.close()
+					client.sock.assert(Null, "close() clears sock")
+					close(conn)
+					close(server)
+				})
+			}
+
+			F tcp_client_connect_refused() {
+				# A free port with nothing listening on it
+				sock = socket(C_PF_INET, C_SOCK_STREAM)
+				bind(sock, c_sockaddr_in("127.0.0.1", 0))
+				port = getsockname(sock).sin_port
+				close(sock)
+				client = net::TcpClient("127.0.0.1", port, timeout=5)
+				e = { client.connect() }.assert(net::NetworkError, "connect() to a port with no listener throws")
+				e.cause.errno.assert(C_ECONNREFUSED, "connect() fails with ECONNREFUSED")
+				client.sock.assert(Null, "a failed connect() leaves sock null")
+			}
+
+			F tcp_client_read_count() {
+				server = socket(C_PF_INET, C_SOCK_STREAM)
+				bind(server, c_sockaddr_in("127.0.0.1", 0))
+				listen(server, 1)
+				client = net::TcpClient("127.0.0.1", getsockname(server).sin_port, timeout=5).connect()
+				accept(server).apply(F(conn, peer) {
+					send(conn, "SSH-2.0")
+					client.read(4).assert("SSH-", "read(4) returns exactly 4 bytes")
+					client.close()
+					close(conn)
+					close(server)
+				})
+			}
+
+			F tcp_client_read_eof() {
+				server = socket(C_PF_INET, C_SOCK_STREAM)
+				bind(server, c_sockaddr_in("127.0.0.1", 0))
+				listen(server, 1)
+				client = net::TcpClient("127.0.0.1", getsockname(server).sin_port, timeout=5).connect()
+				accept(server).apply(F(conn, peer) {
+					send(conn, "ab")
+					close(conn)
+					client.read().assert("ab", "read() returns everything up to EOF")
+					client.close()
+					close(server)
+				})
+			}
+
+			F tcp_client_read_timeout() {
+				server = socket(C_PF_INET, C_SOCK_STREAM)
+				bind(server, c_sockaddr_in("127.0.0.1", 0))
+				listen(server, 1)
+				client = net::TcpClient("127.0.0.1", getsockname(server).sin_port, timeout=0.1).connect()
+				accept(server).apply(F(conn, peer) {
+					send(conn, "abc")
+					e = { client.read(10) }.assert(net::NetworkTimeout, "read(10) with 3 bytes available times out")
+					e.data.assert("abc", "the timeout carries the data read so far")
+					client.close()
+					close(conn)
+					close(server)
+				})
+			}
 		}
 
 		section "UnixStreamClient" {

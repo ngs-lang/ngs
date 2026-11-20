@@ -3997,6 +3997,7 @@ void vm_init(VM *vm, int argc, char **argv) {
 	E(SOL_SOCKET);
 	E(SO_ERROR);
 	E(SO_TYPE);
+	E(SO_RCVBUF);
 
 	E(MSG_OOB);
 	E(MSG_PEEK);
