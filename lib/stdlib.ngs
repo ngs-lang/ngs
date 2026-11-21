@@ -9684,8 +9684,7 @@ section "Bootstrap" {
 						target = namespace[subcommand]
 						target is Namespace returns run_namespace(target, a)
 						target is not Fun throws InvalidCommandLineArguments("${subcommand} is not a method").set(subcommand=subcommand)
-						ret = bootstrap_invoke(target, a)
-						echo_cli(ret)
+						bootstrap_invoke(target, a).tap(echo_cli)
 					}
 
 					# Top level is special - missing ARGV is not an exception
