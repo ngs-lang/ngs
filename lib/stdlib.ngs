@@ -9384,6 +9384,8 @@ section "Loading code" {
 			getsockname         net
 			socket              net
 
+			Test                test_runner
+
 		}
 
 		doc Called when reading undefined global.

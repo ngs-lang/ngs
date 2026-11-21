@@ -1,0 +1,13 @@
+doc A test
+doc %STATUS - Experimental
+type Test
+
+doc Test constructor
+doc %RET - Test
+doc %EX - t = Test("addition", { assert(1 + 1, 2) })
+F init(t:Test, name:Str, body:Fun) init(args())
+
+doc Run the test
+doc %RET - Result (Success/Failure)
+doc %EX - Test("addition", { 1 + 1 })()  # <Success val=2>
+F call(t:Test) Result(t.body)

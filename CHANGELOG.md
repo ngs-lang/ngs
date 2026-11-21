@@ -60,6 +60,7 @@
 * Add `read(net::TcpClient)`
 * Add `=~(CommandsPipeline, CommandsPipeline)`
 * Add experimental `{Each(K): V}` pattern
+* Add experimental `Test`
 
 ### Fixes and improvements
 * Fix subcommand exit code
