@@ -5757,8 +5757,12 @@ section "Thread" block _ {
 
 section "DynVar" {
 	doc Per-thread variable
+	doc cross_require - Whether files run by require() see the binding
 	doc %STATUS - experimental
 	type DynVar
+
+	doc DynVar constructor
+	F init(dv:DynVar, cross_require:Bool=false) init(args())
 
 	doc DynVar of the type t: the same instance for the same t
 	doc %EX - DynVar(Namespace).get(null)  # The namespace being defined, or null
@@ -5799,6 +5803,8 @@ section "DynVar" {
 	TEST dv = DynVar(); [dv.run(1, { [dv.run(2, { dv.get() }), dv.get()] }), dv.get(null)] == [[2, 1], null]
 	TEST dv = DynVar(); dv.run(1, { Thread({ dv.get(null) }).join() }) == null
 	TEST n = ns { x = DynVar(Namespace).get() }; n.x === n
+	TEST t = TmpFile(); t.write('{ DynVar(Namespace).get(null) }'); n = ns { x = require(t.path); y = DynVar(Namespace).get(null) }; n == {'x': null, 'y': n}
+	TEST global _dv_cr = DynVar(cross_require=true); t = TmpFile(); t.write('{ _dv_cr.get() }'); _dv_cr.run(1, { require(t.path) }) == 1
 }
 
 section "Logging and status reporting" {
@@ -9373,7 +9379,10 @@ section "Loading code" {
 				debug('require', 'loading')
 				program_func = load(program_bytecode, "require()d file: $fname")
 				debug('require', "running ${fname}")
-				ret = program_func()
+				# Only cross_require DynVars are bound while the file runs
+				saved_dyn_vars = Thread.local.get(DynVar, {})
+				Thread.local[DynVar] = saved_dyn_vars.filterk(X.cross_require)
+				ret = finally(program_func, { Thread.local[DynVar] = saved_dyn_vars })
 				debug('require', "require(): done requiring ${fname}")
 				_REQUIRED[fname] = ret
 				debug('require', 'finishing lock')
