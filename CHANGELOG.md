@@ -61,7 +61,9 @@
 * Add `=~(CommandsPipeline, CommandsPipeline)`
 * Add experimental `{Each(K): V}` pattern
 * Add experimental `Test`
-* Add experimental `DynamicVar`
+* Add experimental `DynVar`
+* Add experimental `DynVar(Type)`
+* `ns { }` binds `DynVar(Namespace)` to the namespace being defined
 
 ### Fixes and improvements
 * Fix subcommand exit code

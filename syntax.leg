@@ -888,33 +888,12 @@ namespace = "ns" opt_params:namespace-optional-parameters (c:curly-code-block | 
 
 		// ns(opt_params) { c } OR ns(opt_params) { }
 		// (transforms to)
-		// F(opt_params) {
-		//   local _exports
-		//   _exports = Namespace()
+		// ns(F(_exports:Namespace, opt_params) {
 		//   c
 		//   _exports
-		// }()
+		// })
 
 		MAKE_NODE(code, EXPRESSIONS_NODE);
-
-			// local _exports
-			MAKE_NODE(local_exports, LOCAL_NODE);
-				MAKE_IDENTIFIER_NODE(local_exports_identifier, "_exports")
-				append_ast_node_child(local_exports, local_exports_identifier);
-			append_ast_node_child(code, local_exports);
-
-			// exports = Namespace()
-			MAKE_NODE(set_exports, ASSIGNMENT_NODE);
-				MAKE_IDENTIFIER_NODE(exports_identifier, "_exports")
-				append_ast_node_child(set_exports, exports_identifier);
-				MAKE_NODE(call_namespace_constructor, CALL_NODE);
-                    MAKE_IDENTIFIER_NODE(namespace_constructor, "Namespace");
-                    MAKE_NODE(namespace_constructor_args, ARGS_NODE);
-                    call_namespace_constructor->first_child = namespace_constructor;
-                    namespace_constructor->next_sibling = namespace_constructor_args;
-				append_ast_node_child(set_exports, call_namespace_constructor);
-
-			append_ast_node_child(code, set_exports);
 
 			// SET NAMESPACE FOR COMPILER PHASE
 			MAKE_NODE(set_ns, SET_NS_NODE);
@@ -926,21 +905,22 @@ namespace = "ns" opt_params:namespace-optional-parameters (c:curly-code-block | 
 			append_ast_node_child(code, c);
 
 			// exports
-			MAKE_IDENTIFIER_NODE(exports_identifier2, "_exports")
-			append_ast_node_child(code, exports_identifier2);
+			MAKE_IDENTIFIER_NODE(exports_identifier, "_exports")
+			append_ast_node_child(code, exports_identifier);
 
-		// F() { ... } ()
+		// ns(F(_exports:Namespace, opt_params) { ... })
 		MAKE_NODE(ret, CALL_NODE);
-			// TODO: better location. Currently points only to "ns" string.
-			ast_node *callable = wrap_in_func(code, 0, location, "Namespace syntax", 0, 0);
-			if(opt_params->type == PARAMS_NODE) {
-				opt_params->next_sibling = callable->first_child->next_sibling;
-				callable->first_child = opt_params;
-			}
-
-			append_ast_node_child(ret, callable);
+			MAKE_IDENTIFIER_NODE(ns_identifier, "ns");
 			MAKE_NODE(args, ARGS_NODE);
-			append_ast_node_child(ret, args);
+				// TODO: better location. Currently points only to "ns" string.
+				ast_node *callable = wrap_in_func(code, 0, location, "Namespace syntax body", 0, 1, "_exports", "Namespace");
+				if(opt_params->type == PARAMS_NODE) {
+					callable->first_child->first_child->next_sibling = opt_params->first_child;
+				}
+				MAKE_REQ_ARG_NODE(a1, callable);
+				args->first_child = a1;
+			ret->first_child = ns_identifier;
+			ns_identifier->next_sibling = args;
 
 		// TODO: make "exports['var'] = var" conditional - only if "var" is local
 		process_namespace(c->first_child, location);

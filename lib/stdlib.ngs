@@ -99,6 +99,10 @@ section "Syntactic sugar for basics" {
 	TEST [1,2,3].has_no(1).not()
 	TEST [1,2,3].has_no(10)
 
+	doc Run namespace body
+	doc %AUTO - ns { BODY }
+	doc %RET - Whatever body call returns
+	F ns(body:Fun) body(Namespace())
 }
 
 section "inheritance" {
@@ -5751,37 +5755,50 @@ section "Thread" block _ {
 
 }
 
-section "DynamicVar" {
+section "DynVar" {
 	doc Per-thread variable
 	doc %STATUS - experimental
-	type DynamicVar
+	type DynVar
+
+	doc DynVar of the type t: the same instance for the same t
+	doc %EX - DynVar(Namespace).get(null)  # The namespace being defined, or null
+	F DynVar(t:Type) t.meta().dflt(DynVar, DynVar())
 
 	doc Run body with dv bound to val.
 	doc %RET - Whatever body call returns
-	doc %EX - dv = DynamicVar(); dv.run(1, { dv.get() })  # 1
-	F run(dv:DynamicVar, val, body:Fun) {
-		stack = Thread.local.dflt(DynamicVar, {}).dflt(dv, [])
+	doc %EX - dv = DynVar(); dv.run(1, { dv.get() })  # 1
+	F run(dv:DynVar, val, body:Fun) {
+		stack = Thread.local.dflt(DynVar, {}).dflt(dv, [])
 		stack.push(val)
 		finally(body, { stack.pop() })
 	}
 
 	doc Get the innermost bound value. Throws LookupFail when nothing is bound.
-	F get(dv:DynamicVar) dv.get({ throw LookupFail("DynamicVar is not bound").set('container', dv) })
+	F get(dv:DynVar) dv.get({ throw LookupFail("DynVar is not bound").set('container', dv) })
 
 	doc Get the innermost bound value
 	doc %RET - The value, or dflt when nothing is bound
-	F get(dv:DynamicVar, dflt) {
-		stack = Thread.local.get(DynamicVar, {}).get(dv, [])
+	F get(dv:DynVar, dflt) {
+		stack = Thread.local.get(DynVar, {}).get(dv, [])
 		stack returns stack[-1]
 		dflt.Value()
 	}
 
 	doc Defined as a === b
 	doc %RET - Bool
-	F ==(a:DynamicVar, b:DynamicVar) a === b
+	F ==(a:DynVar, b:DynVar) a === b
 
-	TEST dv = DynamicVar(); [dv.run(1, { [dv.run(2, { dv.get() }), dv.get()] }), dv.get(null)] == [[2, 1], null]
-	TEST dv = DynamicVar(); dv.run(1, { Thread({ dv.get(null) }).join() }) == null
+	doc Run namespace body with DynVar(Namespace) bound to the namespace
+	doc %AUTO - ns { BODY }
+	doc %RET - Whatever body call returns
+	F ns(body:Fun) {
+		n = Namespace()
+		DynVar(Namespace).run(n, { body(n) })
+	}
+
+	TEST dv = DynVar(); [dv.run(1, { [dv.run(2, { dv.get() }), dv.get()] }), dv.get(null)] == [[2, 1], null]
+	TEST dv = DynVar(); dv.run(1, { Thread({ dv.get(null) }).join() }) == null
+	TEST n = ns { x = DynVar(Namespace).get() }; n.x === n
 }
 
 section "Logging and status reporting" {

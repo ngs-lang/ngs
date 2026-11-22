@@ -849,15 +849,16 @@ Namespace definition works in both commands and code syntax.
 
 The `ns { ... }` definition is equivalent to the following code:
 
-	F() {
-		_exports = {}
+	ns(F(_exports:Namespace) {
 
 		....
 
 		_exports
-	}() # Call as soon as the method is defined
+	})
 
-Inside the `F() { ... }`, all variables and methods which do not start with underscore (`_`) are automatically added to the `_exports` hash. The underscore exclusion prevents from `_exports` itself to be added to the hash. This implementation also allows arbitrary manipulations of the returned value.
+The `ns` method creates the `Namespace` and calls the method with it, with `DynVar(Namespace)` bound to it.
+
+Inside the `F(_exports:Namespace) { ... }`, all variables and methods which do not start with underscore (`_`) are automatically added to the `_exports` namespace. This implementation also allows arbitrary manipulations of the returned value.
 
 	# The simple case
 	ngs -pi 'ns { F func() 7; }'
@@ -885,7 +886,7 @@ Inside the `F() { ... }`, all variables and methods which do not start with unde
 
 ## Different names for external variables in a namespace
 
-Namespaces also support additional syntax `ns(PARAMETERS) { ... }`. This syntax is converted to `F(PARAMETERS) { ... }()`. This allows referencing external variables by another names. Inside the namespace one can now define variables and methods which would shadow the global (or upvar) variables and still access them.
+Namespaces also support additional syntax `ns(PARAMETERS) { ... }`. This syntax is converted to `ns(F(_exports:Namespace, PARAMETERS) { ... })`. This allows referencing external variables by another names. Inside the namespace one can now define variables and methods which would shadow the global (or upvar) variables and still access them.
 
 Here is example from `lib/autoload/AWS.ngs` :
 
@@ -899,7 +900,7 @@ Here is example from `lib/autoload/AWS.ngs` :
 		...
 	}
 
-Note that when `ns(PARAMETERS) { ... }` syntax is converted to `F(PARAMETERS) { ... }`, the method is called without any arguments so all parameters must have default values or an exception will occur:
+Note that the method is called with the namespace as its only argument so all PARAMETERS must have default values or an exception will occur:
 
 	$ ngs -pi 'ns(a) { 7 }'
 	... Exception of type ArgsMismatch occurred
