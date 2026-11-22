@@ -1291,6 +1291,22 @@ Similar to other languages (such as Python, Ruby, Java, etc), NGS has exceptions
 
 The `catch` clauses are implemented using multimethod. If an exception occurs, the `catch` multimethod is called with a single argument, the exception. Unlike all other situations, the search of a method that matches the exception is done from the beginning to the end of methods list.
 
+As in a method, a false `guard` in a `catch` clause makes the clause not match. The next clause is tried. If none matches, the exception propagates.
+
+	{
+		try {
+			throw Error("other")
+		} catch(e:Error) {
+			# Pattern matching, not e.message == "expected": an exception without
+			# "message" would make e.message throw, replacing the original exception
+			guard e =~ {"message": "expected"}
+			echo("[Exceptions] Expected error")
+		} catch(e:Error) {
+			echo("[Exceptions] Other error")
+		}
+		# Output: [Exceptions] Other error
+	}
+
 Implementation of `catch` using multimethod prevents using `return` inside `catch` clauses in the expected way. That's why this implementation might change in the future.
 
 ## Ignoring exceptions using "try" without "catch"

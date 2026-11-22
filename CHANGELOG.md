@@ -127,6 +127,7 @@
 * Document regular expression flags (`/myregex/FLAGS`)
 * Fix repeated regular expression flag (`/abc/ii`) compiling with wrong options
 * Document `$[...]`
+* Document `guard` in `catch` clauses
 * Document that a `Fun` default value (`dflt` etc.) is called to get the value
 
 ### Breaking changes
