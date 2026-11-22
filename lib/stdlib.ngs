@@ -9384,7 +9384,7 @@ section "Loading code" {
 			getsockname         net
 			socket              net
 
-			Test                test_runner
+			Test                test
 
 		}
 
