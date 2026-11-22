@@ -61,6 +61,7 @@
 * Add `=~(CommandsPipeline, CommandsPipeline)`
 * Add experimental `{Each(K): V}` pattern
 * Add experimental `Test`
+* Add experimental `DynamicVar`
 
 ### Fixes and improvements
 * Fix subcommand exit code

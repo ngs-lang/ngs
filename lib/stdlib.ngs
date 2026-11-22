@@ -5751,6 +5751,39 @@ section "Thread" block _ {
 
 }
 
+section "DynamicVar" {
+	doc Per-thread variable
+	doc %STATUS - experimental
+	type DynamicVar
+
+	doc Run body with dv bound to val.
+	doc %RET - Whatever body call returns
+	doc %EX - dv = DynamicVar(); dv.run(1, { dv.get() })  # 1
+	F run(dv:DynamicVar, val, body:Fun) {
+		stack = Thread.local.dflt(DynamicVar, {}).dflt(dv, [])
+		stack.push(val)
+		finally(body, { stack.pop() })
+	}
+
+	doc Get the innermost bound value. Throws LookupFail when nothing is bound.
+	F get(dv:DynamicVar) dv.get({ throw LookupFail("DynamicVar is not bound").set('container', dv) })
+
+	doc Get the innermost bound value
+	doc %RET - The value, or dflt when nothing is bound
+	F get(dv:DynamicVar, dflt) {
+		stack = Thread.local.get(DynamicVar, {}).get(dv, [])
+		stack returns stack[-1]
+		dflt.Value()
+	}
+
+	doc Defined as a === b
+	doc %RET - Bool
+	F ==(a:DynamicVar, b:DynamicVar) a === b
+
+	TEST dv = DynamicVar(); [dv.run(1, { [dv.run(2, { dv.get() }), dv.get()] }), dv.get(null)] == [[2, 1], null]
+	TEST dv = DynamicVar(); dv.run(1, { Thread({ dv.get(null) }).join() }) == null
+}
+
 section "Logging and status reporting" {
 	doc Represents an exception that should cause exit from the program
 	doc exit_code - Contains the exit code to be used by ExitCode
