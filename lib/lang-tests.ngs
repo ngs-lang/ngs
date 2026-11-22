@@ -51,7 +51,6 @@ TEST %{a ${true}}.values()[0].Type() == Bool
 # === Arr tests ==================================
 TEST [10,20,30,40][0..2] == [10,20]
 TEST [10,20,30,40][1..2] == [20]
-TEST (try [10,20,30,40][-1..2] catch(e:IndexNotFound) "OK") == "OK"
 TEST [10,20,30,40][2..null] == [30, 40]
 TEST (try [10,20,30,40][2..1] catch(e:InvalidArgument) "OK") == "OK"
 TEST (try [10,20,30,40][2..10] catch(e:IndexNotFound) "OK") == "OK"

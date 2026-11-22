@@ -3596,6 +3596,20 @@ F '[]'(arr:Arr, r:NumRange) {
 
 TEST [10,20,30,40][1..-1] == [20,30]
 
+doc Get array elements at specified indexes. Indexes specified by NumRange.
+doc r - NumRange with negative .start
+doc %EX - [10,20,30,40][-2..null]  # [30,40]
+doc %RET - Arr
+F '[]'(arr:Arr, r:NumRange) {
+	guard r.start is Int and r.start < 0
+	r.step != 1 throws NotImplemented("r.step must be 1")
+	r.start < 0 - arr.len() throws IndexNotFound("[](Arr, NumRange): Index ${r.start} (range start) is illegal for array of size ${arr.len()}", arr, r.start)
+	arr[NumRange(arr.len() + r.start, r.end, r.include_start, r.include_end)]
+}
+
+TEST [10,20,30,40][-2..null] == [30,40]
+TEST { [10,20][-5..null] }.assert(IndexNotFound)
+
 block u {
 	global indexes
 	# TODO: something more effective
@@ -5123,6 +5137,19 @@ section "Strings and characters" {
 		r.end < 0 - s.len() throws InvalidArgument("Negative index (range end) into string is (abs) larger than the string")
 		s[r.start..s.len() + r.end]
 	}
+
+	doc Get a substring. Indexes in s are specified by NumRange.
+	doc s - Original string
+	doc r - NumRange with negative .start
+	doc %EX - "abcd"[-2..null]  # "cd"
+	doc %RET - Str
+	F '[]'(s:Str, r:NumRange) {
+		guard r.start is Int and r.start < 0
+		r.start < 0 - s.len() throws IndexNotFound("Negative index (range start) into string is (abs) larger than the string")
+		s[NumRange(s.len() + r.start, r.end, r.include_start, r.include_end)]
+	}
+
+	TEST "abcd"[-2..null] == "cd"
 
 	# --- Misc utilities ---
 

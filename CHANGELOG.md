@@ -11,6 +11,7 @@
 * Add `before_last(Str, Str)`
 * Add experimental `RecIter` for recursive iteration of data structures.
 * Add `peek(MapIter)`
+* Support negative range start in `[](Arr, NumRange)` and `[](Str, NumRange)`
 * `Result(Fun)` -> `Result(Fun, catch=Exception)` - only catch given exceptions
 * Invoke `main` in sub-namespaces, enabling local help/usage for nested CLI namespaces
 * `Arr` return values rendered as tables: now column order and name can be set via `rows.meta()[Table]`
