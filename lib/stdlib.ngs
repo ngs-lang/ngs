@@ -2617,6 +2617,9 @@ section "Type" {
 	doc %EX - Real.Str().echo()  # Outputs: <Type Real with 3 constructor(s) and 1 meta entries>
 	F Str(t:Type) "<Type ${t.name} with ${t.constructors.len()} constructor(s) and ${t.meta().len()} meta entries>"
 
+	# Native .=(obj:NormalType, field:Str, v) evaluates to v
+	TEST type T; x = (T.user = 5); x == 5 and T.user == 5
+
 	# TODO: Reorganize and move out of Type section
 	doc Decode (parse) strings such as command line arguments or environment variables to result given type
 	doc TODO: Consider renaming to UnArgv or decode_arg

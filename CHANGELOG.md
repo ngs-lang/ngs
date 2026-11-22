@@ -111,6 +111,7 @@
 * Fix `split(Str, Str, Int)` with `max_parts=1` splitting fully
 * Fix `compile()` output not being reproducible
 * Fix `retry()` running `success_predicate` after a swallowed `RetryAssertFail`
+* Fix `.=(NormalType, Str, Any)` (`T.user = v`) evaluating to the field name instead of `v`
 * Fix and improve documentation
 * Document `cd:` and `ok_sig:` command options
 * Fix `ok_sig:` command option failing commands that exit normally, including with exit code 0

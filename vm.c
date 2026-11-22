@@ -1332,7 +1332,7 @@ METHOD_RESULT native_set_field_nt_str EXT_METHOD_PARAMS {
 	(void) ctx;
 	if(!strcmp(field, "user")) {
 		NGS_TYPE_USER(argv[0]) = argv[2];
-		METHOD_RETURN(argv[1]);
+		METHOD_RETURN(argv[2]);
 	}
 
 	exc = make_normal_type_instance(vm->FieldNotFound);
