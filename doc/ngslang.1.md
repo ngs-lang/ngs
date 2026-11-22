@@ -1805,6 +1805,7 @@ See `Iter` type documentation to see which iterators are available in NGS.
 * In **commands syntax** (default for the top level of an NGS file) just go ahead and `my_prog my_arg ...`
 * In **code syntax** to be able to get into **commands syntax**, use one of the options below:
   * `$(my_prog my_arg ...)` - run the process and get the reference to it, a `ProcessesPipeline` object.
+  * `$[my_prog my_arg ...]` - same as `$(top_level:: my_prog my_arg ...)`.
   * `%(my_prog my_arg ...)` - construct the `CommandsPipeline` but do not run it. Useful for passing ready-to-run commands around: `t=%(ls /); ...; $($t)`
   * `` `my_prog my_arg ...` `` - capture the output as a string, an `Str` object.
   * ```` ``my_prog my_arg ...`` ```` - capture and decode the output, an arbitrary structured data.

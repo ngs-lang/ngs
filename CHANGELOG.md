@@ -123,6 +123,10 @@
 * Fix `finished(Process)` returning `false` for an exited process until `wait()`
 * Fix `kill(Process)` and `kill(ProcessesPipeline)` signalling an exited process
 * `kill(ProcessesPipeline)` now returns the pipeline, like `wait(ProcessesPipeline)`
+* Document regular expression flags (`/myregex/FLAGS`)
+* Fix repeated regular expression flag (`/abc/ii`) compiling with wrong options
+* Document `$[...]`
+* Document that a `Fun` default value (`dflt` etc.) is called to get the value
 
 ### Breaking changes
 * Parameter defaults are now instantiated per call through `instantiate_param_dflt(DEFAULT_FROM_DEFINITION)`, which can throw `MethodNotFound`.

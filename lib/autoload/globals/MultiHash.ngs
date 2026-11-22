@@ -21,7 +21,8 @@ section "MultiHash" {
 	F '[]='(mh:MultiHash, k, v) super(mh, k, v.validate('v', Arr))
 
 	doc Set a key if it's not already set
-	doc Throws unless v is Arr
+	doc Throws unless the value to set is an Arr; checked only when k is not set
+	doc v - The Arr to set when k is not set. If v is a Fun, the result of v(k) is set instead, only when k is not set.
 	doc %RET - Key value, the already-existed or new.
 	F dflt(mh:MultiHash, k, v) super(mh, k, F(k) Value(v, k).validate('v', Arr))
 

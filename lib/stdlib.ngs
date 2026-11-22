@@ -894,6 +894,7 @@ section "NormalTypeInstance" {
 	TEST type T; t=T(); t.a=1; t.b=2; Str(t) == '<T a=1 b=2>'
 
 	doc Set object field if it's not already set
+	doc v - The value to set when k is not set. If v is a Fun, the result of v(k) is set instead, only when k is not set.
 	doc %EX - my_something.dflt(k, []).push(elt)
 	doc %RET - Field value, the already-existed or new.
 	F dflt(i:NormalTypeInstance, k, v) {
@@ -949,10 +950,14 @@ section "Hash" {
 	F .=(h:Hash, field:Str, v) h[field] = v
 
 	# TODO: Check if removing built-in get() makes sense
-	doc Get hash value by key or null if it does not exist
+	doc Get hash value by key or Value(dflt, k) if it does not exist
+	doc dflt - Default value, defaults to null. If dflt is a Fun, the result of dflt(k) is used instead.
+	doc %RET - h[k] or Value(dflt, k)
 	doc %EX - h = {"a": 1}
 	doc %EX - h.get("a")  # 1
 	doc %EX - h.get("b")  # null
+	doc %EX - h.get("b", 10)  # 10
+	doc %EX - h.get("b", { 10 })  # 10
 	F get(h:Hash, k, dflt=null) {
 		k in h returns h[k]
 		Value(dflt, k)
@@ -1030,7 +1035,8 @@ section "Result and friends" {
 	doc %EX - { 1 / 10 }.Result().get(100)  # 0
 	F get(s:Success, dflt) s.val
 
-	doc Returns dflt
+	doc Returns Value(dflt)
+	doc dflt - Default value. If dflt is a Fun, the result of dflt() is used instead.
 	doc %EX - { 1 / 0 }.Result().get(100)  # 100
 	F get(f:Failure, dflt) dflt.Value()
 
@@ -1694,7 +1700,8 @@ block u {
 	global first, last, the_one
 	doc Find first element in e that matches the pattern.
 	doc pattern - Test function or anything else acceptable by =~, defaults to Bool.constructors
-	doc %RET - Either the element or the provided default if element was not found.
+	doc dflt - Default value. If dflt is a Fun, the result of dflt() is used instead.
+	doc %RET - Either the element or Value(dflt) if element was not found.
 	doc %EX - (10..20).first(F(x) x % 3 == 0)        # 12 - first item divisible by 3
 	doc %EX - (10..20).first(F(x) x % 50 == 0, 1000) # 1000
 	doc %EX - [false, 0, null, "xyz", 100].first()  # "xyz"
@@ -1715,7 +1722,8 @@ block u {
 
 	doc Find last element in e that matches the pattern.
 	doc pattern - Test function or anything else acceptable by =~, defaults to Bool.constructors
-	doc %RET - Either the element or the provided default if element was not found.
+	doc dflt - Default value. If dflt is a Fun, the result of dflt() is used instead.
+	doc %RET - Either the element or Value(dflt) if element was not found.
 	doc %EX - [1,2,3].last(X>1, 10) == 3
 	doc %EX - [].last()  # ElementNotFound exception
 	F last(e:Eachable1, pattern=Bool.constructors, dflt=u) {
@@ -1738,9 +1746,9 @@ block u {
 
 	doc Find the only element that matches the pattern and execute given code with the value
 	doc body - The code to execute when exactly one element that matches the pattern was found. Executed with the found value. It's value will be returned as result of the_one().
-	doc found_more - The code to execute when more than one element matches the pattern. It's value will be returned as result of the_one(). Defaults to throwing an exception.
-	doc found_none - The code to execute when none of the elements match the pattern. It's value will be returned as result of the_one(). Defaults to exception.
-	doc %RET - Result of running on of the following: body, found_more, found_none
+	doc found_more - The value to return when more than one element matches the pattern. If found_more is a Fun, the result of found_more() is returned instead. Defaults to throwing ElementNotFound.
+	doc found_none - The value to return when none of the elements match the pattern. If found_none is a Fun, the result of found_none() is returned instead. Defaults to throwing ElementNotFound.
+	doc %RET - One of the following: body(the_element), Value(found_more), Value(found_none)
 	doc %EX - F name(dn:MethodDocNode) {
 	doc %EX - 	dn.children.the_one(MethodNameDocNode).text[0]
 	doc %EX - }
@@ -3118,7 +3126,8 @@ doc %EX - [1,2,3].get(0, 10)    # 1
 doc %EX - [1,2,3].get(5, 10)    # 10
 doc %EX - [11].get(-1)          # 11
 doc %EX - [10,20].get(-5, "X")  # "X"
-doc %RET - Any
+doc dflt - Default value, defaults to null. If dflt is a Fun, the result of dflt(idx) is used instead.
+doc %RET - a[idx] or Value(dflt, idx)
 F get(a:Arr, idx:Int, dflt=null) if a.has_index(idx) then a[idx] else dflt.Value(idx)
 
 TEST [1].get(0) == 1
@@ -3421,8 +3430,8 @@ block u {
 	doc arr - Items to look at
 	doc pattern - Test function or anything else acceptable by (=~), defaults to Bool.constructors
 	doc start - Index to start search at
-	doc dflt - default value to return when element is not found
-	doc %RET - Int or dflt. Temporary also null, for backwards compatibility.
+	doc dflt - Default value. If dflt is a Fun, the result of dflt() is used instead.
+	doc %RET - Int or Value(dflt). Temporary also null, for backwards compatibility.
 	doc %EX - [1,2,11,3,4].index(X>10)  # 2
 	F index(arr:Arr, pattern=Bool.constructors, start:Int=0, dflt=u) {
 		l = arr.len()
@@ -3588,8 +3597,9 @@ block u {
 	global indexes
 	# TODO: something more effective
 	doc Find the indexes of elements of the given PredRange.
-	doc Throws IndexNotFound if there is no match between the elements of arr and r.
-	doc %RET - NumRange with .include_start=true and .include_end=false
+	doc Throws IndexNotFound if there is no match between the elements of arr and r and dflt is not given.
+	doc dflt - Default value. If dflt is a Fun, the result of dflt() is used instead.
+	doc %RET - NumRange with .include_start=true and .include_end=false, or Value(dflt)
 	doc %EX - %[a1 a2 b1 b2 c1].indexes(/^a/../^b/)   # <NumRange 1..2 include_start=true include_end=false step=1>
 	doc %EX - %[a1 a2 b1 b2 c1].indexes(/^a/.../^b/)  # <NumRange 0..3 include_start=true include_end=false step=1>
 	F indexes(arr:Arr, r:PredRange, dflt=u) {
@@ -4399,7 +4409,8 @@ doc %EX - s = h.shift("a")  # h == {} and s == 1
 F shift(h:Hash, k) h[k]::{ del(h, k) }
 
 doc Get a key from a Hash and remove it from the Hash.
-doc If they key is not in the Hash, return dflt
+doc If the key is not in the Hash, return Value(dflt, k)
+doc dflt - Default value. If dflt is a Fun, the result of dflt(k) is used instead.
 doc %EX - h = {}
 doc %EX - h.shift("a", 7)  # 7
 F shift(h:Hash, k, dflt) {
@@ -4532,7 +4543,10 @@ section "Box" {
 	TEST { EmptyBox().get() }.assert(BoxFail)
 
 	doc Get EmptyBox value
-	doc %RET - dflt
+	doc dflt - Default value. If dflt is a Fun, the result of dflt() is used instead.
+	doc %RET - Value(dflt)
+	doc %EX - EmptyBox().get(10)  # 10
+	doc %EX - EmptyBox().get({ 5 + 5 })  # 10
 	F get(eb:EmptyBox, dflt) dflt.Value()
 
 	TEST EmptyBox().get(10) == 10
@@ -4613,6 +4627,8 @@ section "Box" {
 	doc %EX - # dflt on EmptyBox creates FullBox with the given value
 	doc %EX - my_array.Box(5).dflt(100).map(X*2).each(echo) # HERE
 	doc %EX - # output: 200
+	doc x - The value for the FullBox. If x is a Fun, the result of x() is used instead.
+	doc %RET - FullBox(Value(x))
 	F dflt(eb: EmptyBox, x) FullBox(x.Value())
 
 	doc Compare boxes. Empty boxes and boxes with same content are considered to be equal.
@@ -5906,6 +5922,7 @@ section "Logging and status reporting" {
 		doc "DEBUG" environment variable must be non-empty string to activate. Otherwise nothing is outputted.
 		doc TODO: Exclude thread ID if there is only one thread.
 		doc TODO: Timestamps? Timestamps acquiring might not be safe after fork before exec.
+		doc str_or_producer - The message. If str_or_producer is a Fun, the result of str_or_producer() is the message; it is called only when debug is enabled for the facility.
 		F debug(facility:Str, str_or_producer) {
 			if debug_enabled(facility) {
 				s = str_or_producer.Value()
@@ -8318,21 +8335,33 @@ STDLIB_REGEXP_FLAGS = {
 	'a': C_PCRE2_ANCHORED
 }
 
-doc Regular expression constructor.
+doc Regular expression constructor. The pattern syntax is PCRE2's, see pcre2pattern(3).
 doc %AUTO - /myregex/
+doc %AUTO - /myregex/FLAGS
+doc regexp - The pattern
+doc flags - Zero or more flag letters, in any order:
+doc flags - i - caseless matching (PCRE2_CASELESS);
+doc flags - m - multiline: ^ and $ also match at internal newlines (PCRE2_MULTILINE);
+doc flags - s - dot also matches newline (PCRE2_DOTALL);
+doc flags - x - extended: unescaped whitespace outside character classes and #-comments in the pattern are ignored (PCRE2_EXTENDED);
+doc flags - a - anchored: the match must start at the start position of the search (PCRE2_ANCHORED). With ~~, each next match must start where the previous one ended.
+doc flags - Any other character throws RegExpCompileFail.
 doc %RET - RegExp
 doc %EX - my_re = /blah/
+doc %EX - Bool("ABC" ~ /b/i)  # true
+doc %EX - ("a\nb" ~~ /^./m).whole  # ["a", "b"]
+doc %EX - ("ababxab" ~~ /ab/a).whole  # ["ab", "ab"]
 F //(regexp:Str, flags:Str) {
 	# Maybe add each(Str,Fun) ?
-	# TOOD: bitwise or instead of sum()
 	options = flags.map(F(flag) {
 		STDLIB_REGEXP_FLAGS[flag] tor throw RegExpCompileFail("Unknown flag $flag").set('regexp', regexp).set('flags', flags)
-	}).sum()
+	}).reduce(0, bor)
 
 	c_pcre2_compile(regexp, options)
 }
 
 TEST Bool("A" ~ /a/i)
+TEST /abc/ii.options == /abc/i.options
 # error_code carries the numeric PCRE2 error code
 TEST try { c_pcre2_compile("+", 0); false } catch(e:RegExpCompileFail) e.error_code == C_PCRE2_ERROR_QUANTIFIER_INVALID
 

@@ -725,7 +725,8 @@ ns {
 		F '[]'(qp:QueryParams, k) super(qp, k).the_one()
 
 		doc the_one() of the values
-		doc dflt when k is absent
+		doc Value(dflt, k) when k is absent
+		doc dflt - Default value. If dflt is a Fun, the result of dflt(k) is used instead.
 		F get(qp:QueryParams, k, dflt) if k in qp then qp[k] else Value(dflt, k)
 
 		doc the_one() of the values
