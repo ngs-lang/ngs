@@ -64,6 +64,7 @@
 * Add experimental `DynVar`
 * Add experimental `DynVar(Type)`
 * `ns { }` binds `DynVar(Namespace)` to the namespace being defined
+* `Test(Str, Fun)` inside `ns { }` becomes the namespace's member
 
 ### Fixes and improvements
 * Fix subcommand exit code

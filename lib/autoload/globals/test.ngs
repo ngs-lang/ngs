@@ -241,12 +241,23 @@ doc A test
 doc %STATUS - Experimental
 type Test
 
-doc Test constructor
+doc Test constructor. Inside ns { }, also sets the namespace's member name to the test.
 doc %RET - Test
 doc %EX - t = Test("addition", { assert(1 + 1, 2) })
-F init(t:Test, name:Str, body:Fun) init(args())
+doc %EX - n = ns { Test("addition", { assert(1 + 1, 2) }) }  # n.addition is the Test
+F init(t:Test, name:Str, body:Fun) {
+	init(args())
+	n = DynVar(Namespace).get(null)
+	if n is not Null {
+		assert(name not in n, "Duplicate name in namespace: $name")
+		n[name] = t
+	}
+}
 
 doc Run the test
 doc %RET - Result (Success/Failure)
 doc %EX - Test("addition", { 1 + 1 })()  # <Success val=2>
 F call(t:Test) Result(t.body)
+
+TEST (ns { Test("a", { 1 }) }).a is Test
+TEST try ns { Test("a", { 1 }); Test("a", { 2 }) } catch(e:AssertFail) true
