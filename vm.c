@@ -2280,12 +2280,6 @@ METHOD_RESULT native_c_accept METHOD_PARAMS {
 	METHOD_RETURN(ret);
 }
 
-METHOD_RESULT native_c_accept_sockaddr_un METHOD_PARAMS {
-	socklen_t len = sizeof(GET_SOCKADDR_UN(argv[1]));
-	int ret = accept(GET_INT(argv[0]), (struct sockaddr *) &GET_SOCKADDR_UN(argv[1]), &len);
-	METHOD_RETURN(MAKE_INT(ret));
-}
-
 METHOD_RESULT native_gc_enable  METHOD_PARAMS { (void) argv; GC_enable();  METHOD_RETURN(MAKE_NULL); }
 METHOD_RESULT native_gc_disable METHOD_PARAMS { (void) argv; GC_disable(); METHOD_RETURN(MAKE_NULL); }
 METHOD_RESULT native_gc_get_parallel METHOD_PARAMS { (void) argv; METHOD_RETURN(MAKE_INT(GC_get_parallel())); }
@@ -3408,7 +3402,6 @@ void vm_init(VM *vm, int argc, char **argv) {
 	register_global_func(vm, 0, "c_bind", &native_c_bind_Int_sockaddr_in, 2, "socket", vm->Int, "address", vm->c_sockaddr_in);
 	register_global_func(vm, 0, "c_connect", &native_c_connect_Int_sockaddr_un, 2, "socket", vm->Int, "address", vm->c_sockaddr_un);
 	register_global_func(vm, 0, "c_connect", &native_c_connect_Int_sockaddr_in, 2, "socket", vm->Int, "address", vm->c_sockaddr_in);
-	register_global_func(vm, 0, "c_accept", &native_c_accept_sockaddr_un, 2, "socket", vm->Int, "address", vm->c_sockaddr_un);
 	register_global_func(vm, 0, "c_accept", &native_c_accept, 1, "socket", vm->Int);
 	_doc(vm, "", "Call ACCEPT(2)");
 	_doc(vm, "%RET", "Array with 2 items: accept() return value (the accepted socket, -1 on error), peer address: c_sockaddr or a subtype, null on error");

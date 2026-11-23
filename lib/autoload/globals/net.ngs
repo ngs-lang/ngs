@@ -85,10 +85,6 @@ ns {
 		F listen(sock:Int, backlog:Int) c_listen(sock, backlog)._assert('listen')
 
 		global accept
-		F accept(sock:Int, address:c_sockaddr) _while_eintr({
-			c_accept(sock, address)._assert('accept')
-		})
-
 		doc Accept a connection on a listening socket, using ACCEPT(2). Throws net::NetworkError on failure.
 		doc socket - socket file descriptor, as returned by socket()
 		doc %RET - Arr: [fd, address] - the connection's file descriptor and the peer address (c_sockaddr or a subtype)
@@ -241,17 +237,17 @@ ns {
 				debug('server', "Sock: ${sock}")
 				$(ok:[0, 1] rm $path)
 				bind(sock, c_sockaddr_un(path))
-				remote_addr = c_sockaddr_un()
 				listen(sock, 5)
 				sd.on_listen(uss)
 				while true {
-					accepted = accept(sock, remote_addr)
-					debug('server', "Connection socket: ${accepted}")
-					c = Connection(uss, accepted).set('id', id)
-					id += 1
-					debug('server', 'Calling delegate on_connect')
-					sd.on_connect(c)
-					debug('server', 'After delegate on_connect')
+					accept(sock).apply(F(accepted, peer) {
+						debug('server', "Connection socket: ${accepted}")
+						c = Connection(uss, accepted).set('id', id)
+						id += 1
+						debug('server', 'Calling delegate on_connect')
+						sd.on_connect(c)
+						debug('server', 'After delegate on_connect')
+					})
 					# TODO: how to break the loop?
 				}
 				sd.on_end(uss)

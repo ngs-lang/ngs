@@ -138,6 +138,7 @@
 * `Set + Set` now throws `InvalidArgument` unless both operands are of the same type.
 * A `::` (pipeline) option after a `:` (command) option or after `|` is now a syntax error.
 * `wait(Process)` on a failed process throws `ProcessFail` on every call, not only the first.
+* Remove `accept(Int, c_sockaddr)` and `c_accept(Int, c_sockaddr_un)`. Use `accept(Int)`.
 
 ## 2025-04-05 Version 0.2.17
 
