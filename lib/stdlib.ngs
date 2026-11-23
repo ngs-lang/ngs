@@ -8225,6 +8225,24 @@ TEST [1,2,3] !~ Pfx([2])
 TEST [1,2] !~ Pfx([1,2,3])
 TEST [10,20] =~ Pfx([Any, AtPath([1], Int)])
 
+doc %EX - [1,2,3] =~ Sfx([2,3])
+doc %RET - Bool
+F =~(x:Arr, sfx:Sfx, mc:MatchContext) {
+	guard sfx.val is Arr
+	start = x.len() - sfx.val.len()
+	start < 0 returns false
+	mc.deeper({
+		for(i;sfx.val.len()) {
+			(!~)(x[start + i], sfx.val[i], mc.set_last_path_element(start + i)) returns false
+		}
+		true
+	})
+}
+
+TEST [1,2,3] =~ Sfx([2,3])
+TEST [1,2,3] !~ Sfx([1,3])
+TEST [2] !~ Sfx([2,2])
+
 # TODO: make it a low priority method implementation
 doc Convenience method to access matches in MatchSuccess
 doc %EX - ("abc" ~ /a(.)c/)[1]  # "b"
