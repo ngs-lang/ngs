@@ -59,6 +59,7 @@
 * Add `c_getsockopt(Int, Int, Int)`
 * Add GETSOCKOPT(2) constants `C_SOL_SOCKET`, `C_SO_ERROR`, `C_SO_TYPE`, `C_SO_RCVBUF`
 * Add `c_accept(Int)`
+* Add `c_recvfrom(Int, Int, Int)`
 * Add `C_INT_MAX`
 * Add experimental `net::TcpClient`
 * Add `read(net::TcpClient)`

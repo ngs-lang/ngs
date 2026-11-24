@@ -2301,6 +2301,32 @@ METHOD_RESULT native_c_recvfrom_un METHOD_PARAMS {
 	}
 	METHOD_RETURN(ret);
 };
+// recvfrom(int socket, void *restrict buffer, size_t length, int flags, struct sockaddr *restrict address, socklen_t *restrict address_len)
+METHOD_RESULT native_c_recvfrom METHOD_PARAMS {
+	struct sockaddr_storage ss;
+	socklen_t len = sizeof(ss);
+	ssize_t r;
+	// Allocated before the call so that errno stays as recvfrom() set it
+	VALUE buf = make_string_of_len(NULL, GET_INT(argv[1]));
+	VALUE ret = make_array(3);
+	VALUE addr = MAKE_NULL;
+	memset(&ss, 0, sizeof(ss));
+	r = recvfrom(GET_INT(argv[0]), OBJ_DATA_PTR(buf), GET_INT(argv[1]), GET_INT(argv[2]), (struct sockaddr *) &ss, &len);
+	if(r > -1) {
+		assert(r <= GET_INT(argv[1]));
+		OBJ_LEN(buf) = r;
+		// AF_UNSPEC: no source address reported (e.g. TCP)
+		if(ss.ss_family != AF_UNSPEC) {
+			addr = make_sockaddr_from_storage(&ss);
+		}
+	} else {
+		buf = MAKE_NULL;
+	}
+	ARRAY_ITEMS(ret)[0] = MAKE_INT(r);
+	ARRAY_ITEMS(ret)[1] = buf;
+	ARRAY_ITEMS(ret)[2] = addr;
+	METHOD_RETURN(ret);
+}
 METHOD_RESULT native_c_send METHOD_PARAMS {
 	METHOD_RETURN(MAKE_INT(send(GET_INT(argv[0]), OBJ_DATA_PTR(argv[1]), OBJ_LEN(argv[1]), GET_INT(argv[2]))));
 };
@@ -3414,6 +3440,10 @@ void vm_init(VM *vm, int argc, char **argv) {
 	_doc(vm, "", "Call GETSOCKOPT(2) for an option with an int value, e.g. C_SO_ERROR");
 	_doc(vm, "%RET", "Array with 2 items: getsockopt() return value (0 on success, -1 on error), the option value: Int, null on error");
 	register_global_func(vm, 0, "c_recvfrom", &native_c_recvfrom_un, 4, "socket", vm->Int, "length", vm->Int, "flags", vm->Int, "address", vm->c_sockaddr_un);
+	register_global_func(vm, 0, "c_recvfrom", &native_c_recvfrom, 3, "socket", vm->Int, "length", vm->Int, "flags", vm->Int);
+	_doc(vm, "", "Call RECVFROM(2)");
+	_doc(vm, "length", "Maximal number of bytes to receive");
+	_doc(vm, "%RET", "Array with 3 items: recvfrom() return value (the number of bytes received, -1 on error), data (Str, null on error), sender address (c_sockaddr or a subtype, null on error or when no address is reported)");
 	register_global_func(vm, 0, "c_send", &native_c_send, 3, "socket", vm->Int, "buffer", vm->Str, "flags", vm->Int);
 
 	// low level misc

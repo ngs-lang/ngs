@@ -71,6 +71,10 @@ ns {
 		TEST s = socket(C_PF_INET, C_SOCK_STREAM); bind(s, c_sockaddr_in("127.0.0.1", 0)); getsockname(s).sin_port > 0
 		TEST d=TmpDir(); block b { b.finally({ $(rm -rf $d) }); s = socket(C_PF_UNIX, C_SOCK_DGRAM); bind(s, c_sockaddr_un("${d}/sock_test")); getsockname(s).sun_path == "${d}/sock_test" }
 
+		TEST net::tests::c_recvfrom_datagram(); true
+		TEST net::tests::c_recvfrom_stream(); true
+		TEST c_recvfrom(-1, 1, 0) == [-1, null, null]
+
 		global recvfrom
 		F recvfrom(sock:Int, length:Int, flags:Int, address:c_sockaddr) {
 			_while_eintr({
@@ -468,6 +472,38 @@ ns {
 				})
 				result.assert('done', "_while_eintr() returns the body's result after an EINTR")
 				calls.assert(2, "_while_eintr() calls the body again after an EINTR")
+			}
+
+			F c_recvfrom_datagram() {
+				server = socket(C_PF_INET, C_SOCK_DGRAM)
+				server.bind(c_sockaddr_in("127.0.0.1", 0))
+				client = socket(C_PF_INET, C_SOCK_DGRAM)
+				client.connect(server.getsockname())
+				client.send("hello")
+				server.c_recvfrom(3, 0).apply(F(ret, data, address) {
+					ret.assert(3, "c_recvfrom() returns the number of bytes received")
+					data.assert("hel", "c_recvfrom() returns at most length bytes of the datagram")
+					address.sin_port.assert(client.getsockname().sin_port, "c_recvfrom() returns the sender address")
+				})
+				client.close()
+				server.close()
+			}
+
+			F c_recvfrom_stream() {
+				server = socket(C_PF_INET, C_SOCK_STREAM)
+				server.bind(c_sockaddr_in("127.0.0.1", 0))
+				server.listen(1)
+				client = socket(C_PF_INET, C_SOCK_STREAM)
+				client.connect(server.getsockname())
+				server.accept().apply(F(conn, peer) {
+					client.send("hello")
+					client.close()
+					conn.c_recvfrom(1024, C_MSG_PEEK)[1].assert("hello", "c_recvfrom() peeks with C_MSG_PEEK")
+					conn.c_recvfrom(1024, 0).assert([5, "hello", null], "c_recvfrom() on TCP returns no sender address")
+					conn.c_recvfrom(1024, 0).assert([0, "", null], "c_recvfrom() returns an empty Str at end of stream")
+					conn.close()
+				})
+				server.close()
 			}
 
 			F tcp_client_connect_close() {
