@@ -145,6 +145,7 @@
 * A `::` (pipeline) option after a `:` (command) option or after `|` is now a syntax error.
 * `wait(Process)` on a failed process throws `ProcessFail` on every call, not only the first.
 * Remove `accept(Int, c_sockaddr)` and `c_accept(Int, c_sockaddr_un)`. Use `accept(Int)`.
+* Remove `recvfrom(Int, Int, Int, c_sockaddr)` and `c_recvfrom(Int, Int, Int, c_sockaddr_un)` in favor of `recvfrom(Int, Int, Int=0)`, which returns `[data, address]`.
 * `id` of `net::Connection` is now a process-wide unique `Str`, also on client connections.
 
 ## 2025-04-05 Version 0.2.17

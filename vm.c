@@ -2286,21 +2286,6 @@ METHOD_RESULT native_c_accept METHOD_PARAMS {
 METHOD_RESULT native_gc_enable  METHOD_PARAMS { (void) argv; GC_enable();  METHOD_RETURN(MAKE_NULL); }
 METHOD_RESULT native_gc_disable METHOD_PARAMS { (void) argv; GC_disable(); METHOD_RETURN(MAKE_NULL); }
 METHOD_RESULT native_gc_get_parallel METHOD_PARAMS { (void) argv; METHOD_RETURN(MAKE_INT(GC_get_parallel())); }
-METHOD_RESULT native_c_recvfrom_un METHOD_PARAMS {
-	VALUE buf = make_string_of_len(NULL, GET_INT(argv[1]));
-	socklen_t len = sizeof(GET_SOCKADDR_UN(argv[3]));
-	ssize_t ret_code = recvfrom(GET_INT(argv[0]), OBJ_DATA_PTR(buf), GET_INT(argv[1]), /*flags*/ GET_INT(argv[2]), (struct sockaddr *) &GET_SOCKADDR_UN(argv[3]), &len);
-	VALUE ret = make_array(0);
-	array_push(ret, MAKE_INT(ret_code));
-	if (ret_code > -1) {
-		assert(ret_code <= GET_INT(argv[1]));
-		OBJ_LEN(buf) = ret_code;
-		array_push(ret, buf);
-	} else {
-		array_push(ret, MAKE_NULL);
-	}
-	METHOD_RETURN(ret);
-};
 // recvfrom(int socket, void *restrict buffer, size_t length, int flags, struct sockaddr *restrict address, socklen_t *restrict address_len)
 METHOD_RESULT native_c_recvfrom METHOD_PARAMS {
 	struct sockaddr_storage ss;
@@ -3439,7 +3424,6 @@ void vm_init(VM *vm, int argc, char **argv) {
 	register_global_func(vm, 0, "c_getsockopt", &native_c_getsockopt, 3, "socket", vm->Int, "level", vm->Int, "option_name", vm->Int);
 	_doc(vm, "", "Call GETSOCKOPT(2) for an option with an int value, e.g. C_SO_ERROR");
 	_doc(vm, "%RET", "Array with 2 items: getsockopt() return value (0 on success, -1 on error), the option value: Int, null on error");
-	register_global_func(vm, 0, "c_recvfrom", &native_c_recvfrom_un, 4, "socket", vm->Int, "length", vm->Int, "flags", vm->Int, "address", vm->c_sockaddr_un);
 	register_global_func(vm, 0, "c_recvfrom", &native_c_recvfrom, 3, "socket", vm->Int, "length", vm->Int, "flags", vm->Int);
 	_doc(vm, "", "Call RECVFROM(2)");
 	_doc(vm, "length", "Maximal number of bytes to receive");

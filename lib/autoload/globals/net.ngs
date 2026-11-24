@@ -76,15 +76,6 @@ ns {
 		TEST c_recvfrom(-1, 1, 0) == [-1, null, null]
 
 		global recvfrom
-		F recvfrom(sock:Int, length:Int, flags:Int, address:c_sockaddr) {
-			_while_eintr({
-				c_recvfrom(sock, length, flags, address).{
-					A[0]._assert('recvfrom')
-					A[1]
-				}
-			})
-		}
-
 		doc Receive data from a socket, using RECVFROM(2). Throws net::NetworkError on failure.
 		doc socket - socket file descriptor, as returned by socket()
 		doc length - maximal number of bytes to receive
