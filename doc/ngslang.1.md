@@ -1496,7 +1496,7 @@ The feature was inspired by `block` in Lisp ("structured, lexical, non-local exi
 
 	myregex = /^begin/
 	echo(myregex)
-	# Output: <RegExp>
+	# Output: /^begin/
 
 	mymatch = "beginABC" ~ myregex
 	echo(mymatch)

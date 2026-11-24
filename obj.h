@@ -125,6 +125,7 @@ typedef struct {
 	OBJECT base;
 	// Or maybe use base.val for the pointer?
 	pcre2_code *re;
+	VALUE pattern;
 } REGEXP_OBJECT;
 
 typedef struct {
@@ -415,6 +416,7 @@ typedef enum {
 #define NORMAL_TYPE_INSTANCE_FIELDS(v)     OBJ_DATA(v)
 #define REAL_OBJECT_VAL(v)        (((REAL_OBJECT *) (v).ptr)->val)
 #define REGEXP_OBJECT_RE(v)       (((REGEXP_OBJECT *) (v).ptr)->re)
+#define REGEXP_OBJECT_PATTERN(v)  (((REGEXP_OBJECT *) (v).ptr)->pattern)
 #define DIR_OBJECT_DIR(v)         (((DIR_OBJECT *) (v).ptr)->dir)
 #define DIR_OBJECT_IS_OPEN(v)     (((DIR_OBJECT *) (v).ptr)->is_open)
 #define MULTIMETHOD_METHODS(v)    (((MULTIMETHOD_OBJECT *) (v).ptr)->methods)
@@ -472,7 +474,7 @@ VALUE make_pthread_mutexattr();
 VALUE make_pthread_cond();
 VALUE make_ffi_type(ffi_type *t);
 VALUE make_ffi_cif();
-VALUE make_regexp();
+VALUE make_regexp(pcre2_code *re, VALUE pattern);
 VALUE make_DIR();
 VALUE make_sockaddr();
 VALUE make_sockaddr_un();

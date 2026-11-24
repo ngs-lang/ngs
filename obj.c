@@ -686,12 +686,14 @@ VALUE make_real(double n) {
 	return v;
 }
 
-VALUE make_regexp() {
+VALUE make_regexp(pcre2_code *re, VALUE pattern) {
 	VALUE v;
 	REGEXP_OBJECT *regexp;
 	regexp = NGS_MALLOC(sizeof(*regexp));
 	regexp->base.type.num = T_REGEXP;
 	SET_OBJ(v, regexp);
+	REGEXP_OBJECT_RE(v) = re;
+	REGEXP_OBJECT_PATTERN(v) = pattern;
 	return v;
 }
 

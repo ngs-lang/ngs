@@ -1901,15 +1901,8 @@ METHOD_RESULT native_c_pcre2_compile EXT_METHOD_PARAMS {
 		THROW_EXCEPTION_INSTANCE(exc);
 	}
 
-	*result = make_regexp();
-	REGEXP_OBJECT_RE(*result) = re;
+	*result = make_regexp(re, argv[0]);
 
-	return METHOD_OK;
-}
-
-METHOD_RESULT native_Str_regexp METHOD_PARAMS {
-	(void) argv;
-	*result = make_string("<RegExp>");
 	return METHOD_OK;
 }
 
@@ -1963,6 +1956,16 @@ METHOD_RESULT native_field_regexp EXT_METHOD_PARAMS {
 		uint32_t option_bits;
 		(void)pcre2_pattern_info(re, PCRE2_INFO_ALLOPTIONS, &option_bits);
 		METHOD_RETURN(MAKE_INT(option_bits));
+	}
+
+	if(!strcmp(field, "arg_options")) {
+		uint32_t option_bits;
+		(void)pcre2_pattern_info(re, PCRE2_INFO_ARGOPTIONS, &option_bits);
+		METHOD_RETURN(MAKE_INT(option_bits));
+	}
+
+	if(!strcmp(field, "pattern")) {
+		METHOD_RETURN(REGEXP_OBJECT_PATTERN(argv[0]));
 	}
 
 	if(!strcmp(field, "names")) {
@@ -2982,16 +2985,14 @@ void vm_init(VM *vm, int argc, char **argv) {
 	_doc(vm, "", "Search string for regular expression. Uses PCRE2_MATCH(3). Do not use this function directly!");
 	_doc(vm, "%RET", "Int or Arr of Int");
 
-	register_global_func(vm, 0, "Str",            &native_Str_regexp,       1, "regexp", vm->RegExp);
-	_doc(vm, "", "Represents RegExp");
-	_doc(vm, "%RET", "The string <RegExp>");
-
 	register_global_func(vm, 1, ".",              &native_field_regexp,      2, "regexp", vm->RegExp, "field", vm->Str);
-	_doc(vm, "", "Get fields of a RegExp. Throws FieldNotFound if field is not one of the allowed values. You should not use this directly. Use \"~\" and \"~~\" operators.");
-	_doc(vm, "field", "\"options\", \"names\", or \"newline\"");
-	_doc(vm, "%RET", "Int for \"options\" and \"newline\". Hash of names/indexes of named groups for \"names\".");
+	_doc(vm, "", "Get fields of a RegExp. Throws FieldNotFound if field is not one of the allowed values.");
+	_doc(vm, "field", "\"pattern\", \"options\", \"arg_options\", \"names\", or \"newline\"");
+	_doc(vm, "%RET", "Str for \"pattern\". Int for \"options\" (effective options), \"arg_options\" (options passed to PCRE2_COMPILE(3)), and \"newline\". Hash of names/indexes of named groups for \"names\".");
 	_doc_arr(vm, "%EX",
+		"/abc/i.pattern  # abc",
 		"/abc/i.options  # 8 - case insensitive (C_PCRE2_CASELESS)",
+		"/^abc/i.arg_options  # 8 - .options has C_PCRE2_ANCHORED too",
 		"/(?P<name1>abc)/i.names  # Name to index Hash: {name1=1}",
 		NULL
 	);

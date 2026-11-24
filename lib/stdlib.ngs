@@ -8276,7 +8276,7 @@ doc offset - search start offset
 doc options - options to pass to underlying PCRE2_MATCH(3).
 doc %RET - MatchResult
 doc %EX - globals().keys().filter(/^C_PCRE/)  # lists possible options
-doc %EX - "xabcy" ~ /a(.)c/  # <MatchSuccess matches=[abc,b] pattern=<RegExp> named={} positions=[<NumRange 1..4 include_start=true include_end=false step=1>,<NumRange 2..3 include_start=true include_end=false step=1>] whole=abc before=x after=y>
+doc %EX - "xabcy" ~ /a(.)c/  # <MatchSuccess matches=[abc,b] pattern=/a(.)c/ named={} positions=[<NumRange 1..4 include_start=true include_end=false step=1>,<NumRange 2..3 include_start=true include_end=false step=1>] whole=abc before=x after=y>
 doc %EX - m = ("xabcy" ~ /a(?P<mychar>.)c/)
 doc %EX - echo(m.named.mychar)  # Outputs: b
 doc %AUTO - my_str ~ my_regexp
@@ -8489,6 +8489,23 @@ TEST "x10ab20c30y".replace(/[0-9]+/, F(match_text) "[$match_text]") == "x[10]ab[
 F replace(s:Str, r:RegExp, replacement:Str) s.replace(r, {replacement})
 
 TEST "x10ab20c30y".replace(/[0-9]+/, "@") == "x@ab@c@y"
+
+doc Convert a RegExp to NGS code that would produce the RegExp when executed.
+doc %RET - Str
+doc %EX - code(/a\/b/i)  # /a\/b/i
+F code(r:RegExp) {
+	# A backslash and the character after it are kept as they are. Any other / gets escaped.
+	F escape_slashes(s:Str) s.replace(/\\.|\//, X.when('/', '\\/'))
+
+	flags = STDLIB_REGEXP_FLAGS.filterv(r.arg_options.band(X)).keys().join('')
+	"/${r.pattern.escape_slashes()}/$flags"
+}
+
+doc Regular expression literal, same as code(r)
+doc %RET - Str
+F Str(r:RegExp) code(r)
+
+TEST Str(/^a\/b\n/si) == '/^a\\/b\\n/is'
 
 # === Fun ========================================
 

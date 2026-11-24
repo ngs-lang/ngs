@@ -18,6 +18,8 @@
 * `Arr` return values rendered as tables: now column order and name can be set via `rows.meta()[Table]`
 * Add colored TTY output to `error()`, `warn()`, `log()`, etc. Respects `NO_COLOR`. Override with `NGS_COLORS=category:N,...`.
 * Add `RegExp` field `newline` returning the effective newline convention (a `C_PCRE2_NEWLINE_*` value).
+* Add `RegExp` fields `pattern` and `arg_options`
+* Add `code(RegExp)`
 * Add `error_code` field (numeric PCRE2 error code) to `RegExpCompileFail` exceptions.
 * Add `deep_copy(x)` - recursive copy. Throws `MethodNotFound` for unsupported types. Cyclic structures are not supported.
   * Add `DeepCopyable` - inherit to have default `deep_copy()` implementation.
@@ -126,6 +128,7 @@
 * Fix `finished(Process)` returning `false` for an exited process until `wait()`
 * Fix `kill(Process)` and `kill(ProcessesPipeline)` signalling an exited process
 * `kill(ProcessesPipeline)` now returns the pipeline, like `wait(ProcessesPipeline)`
+* `Str(RegExp)` is now returning the literal (`/a+/i`), not `<RegExp>`
 * Document regular expression flags (`/myregex/FLAGS`)
 * Fix repeated regular expression flag (`/abc/ii`) compiling with wrong options
 * Document `$[...]`
