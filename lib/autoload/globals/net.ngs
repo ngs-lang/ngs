@@ -231,7 +231,7 @@ ns {
 						c.pipeline.fire(IO::events::Active())
 						debug('server', 'ThreadedServerDelegate on_listen() - after IO::events::Active')
 						while true {
-							data = recvfrom(c.sock, 1024, 0, c_sockaddr_un())
+							data = c.sock.recvfrom(1024)[0]
 							if data == '' {
 								debug('server', 'ThreadedServerDelegate Remote closed connection')
 								c.pipeline.fire(IO::events::Inactive())
@@ -249,6 +249,8 @@ ns {
 					}
 				})
 			}
+
+			TEST net::tests::threaded_server_delegate_receives(); true
 
 		}
 
@@ -540,6 +542,34 @@ ns {
 				server.close()
 			}
 
+			global init, handle
+
+			type DataRecorder(COR::Handler)
+			F init(dr:DataRecorder) dr.data = ''
+			F handle(dr:DataRecorder, hc:COR::HandlerContext, r:IO::events::Read) {
+				dr.data += r.data
+			}
+
+			F threaded_server_delegate_receives() {
+				path = "${TmpDir()}/sock"
+				server = socket(C_PF_UNIX, C_SOCK_STREAM)
+				server.bind(c_sockaddr_un(path))
+				server.listen(1)
+				client = socket(C_PF_UNIX, C_SOCK_STREAM)
+				client.connect(c_sockaddr_un(path))
+				server.accept().apply(F(accepted, peer) {
+					recorder = DataRecorder()
+					c = Connection(UnixStreamServer(), accepted)
+					c.pipeline.push(recorder)
+					client.send("hello")
+					client.close()
+					ThreadedServerDelegate().on_connect(c).join()
+					recorder.data.assert("hello", "ThreadedServerDelegate passes the received data to the pipeline")
+					accepted.close()
+				})
+				server.close()
+			}
+
 			F tcp_client_connect_close() {
 				server = socket(C_PF_INET, C_SOCK_STREAM)
 				bind(server, c_sockaddr_in("127.0.0.1", 0))
@@ -608,6 +638,26 @@ ns {
 					close(server)
 				})
 			}
+
+			F unix_stream_client_receives() {
+				path = "${TmpDir()}/sock"
+				server = socket(C_PF_UNIX, C_SOCK_STREAM)
+				server.bind(c_sockaddr_un(path))
+				server.listen(1)
+				recorder = DataRecorder()
+				type RecorderDelegate(ClientDelegate)
+				global on_connect
+				F on_connect(rd:RecorderDelegate, c:Connection) c.pipeline.push(recorder)
+				client = UnixStreamClient().connect(path, RecorderDelegate())
+				server.accept().apply(F(conn, peer) {
+					conn.send("hello")
+					conn.close()
+				})
+				client.reader.join()
+				recorder.data.assert("hello", "UnixStreamClient passes the received data to the pipeline")
+				client.sock.close()
+				server.close()
+			}
 		}
 
 		section "UnixStreamClient" {
@@ -632,7 +682,7 @@ ns {
 				usc.reader = Thread("UnixStreamClient-${usc.id}-receiver", {
 					while true {
 						debug('client', 'UnixStreamClient will recvfrom()')
-						data = recvfrom(sock, 1024, 0, c_sockaddr_un())
+						data = sock.recvfrom(1024)[0]
 						debug('client', "UnixStreamClient did recvfrom() ${data.SafeStr()}")
 						if data == '' {
 							cd.on_remote_close()
@@ -643,6 +693,8 @@ ns {
 				})
 				usc
 			}
+
+			TEST net::tests::unix_stream_client_receives(); true
 		}
 	}
 }
