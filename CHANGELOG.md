@@ -121,6 +121,7 @@
 * Fix `ok_sig:` command option failing commands that exit normally, including with exit code 0
 * Document `null` range end in `[]` and `[]=` with `NumRange`, `null` range start/end with `PredRange`
 * Fix `encode_base64()` truncating its input at the first NUL byte
+* Fix `encode_base64()` returning a trailing newline on macOS
 * Unhardcode 10000 lines limit for source files
 * Support `--dashed-command-line-switches`
 * Fix `==(Lock, Lock)` and `==(Cond, Cond)`

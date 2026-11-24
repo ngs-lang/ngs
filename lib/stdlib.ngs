@@ -9362,13 +9362,20 @@ section "base64" {
 	}
 
 	doc %STATUS - experimental
+	F encode_base64(s:Str, wrap:Int=0) {
+		guard OS.darwin and (wrap == 0)
+		# macOS base64 ends the output with a newline, also when not wrapping
+		super(s, wrap) - MaybeSfx("\n")
+	}
+
+	doc %STATUS - experimental
 	F decode_base64(s:Str) {
 		t = (4 - len(s) % 4) % 4
 		fill = "=" * t
 		`echo "$s$fill" | base64 -d 2>${true}`
 	}
 
-	TEST encode_base64("ab" + chr(0) + "cd").trim() == "YWIAY2Q="
+	TEST encode_base64("ab" + chr(0) + "cd") == "YWIAY2Q="
 	TEST { encode_base64('x', -1) }.assert(InvalidArgument)
 }
 
