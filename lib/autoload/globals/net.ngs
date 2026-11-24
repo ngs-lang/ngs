@@ -165,6 +165,7 @@ ns {
 		section "Connection" {
 
 			F init(c:Connection, sock:Int) {
+				c.id = SeqId('conn-')
 				c.sock = sock
 				c.user = {} # For user data
 				# c.pipeline is not here as expecting to change COR::Pipeline() call to have client/server specific arguments
@@ -224,7 +225,7 @@ ns {
 				debug('server', 'ThreadedServerDelegate on_connect()')
 
 				# TODO: join the thread / use Executor
-				Thread("ThreadedServerDelegate-Connection-${c.id}", {
+				Thread("ThreadedServerDelegate-${c.id}", {
 					try {
 						debug('server', 'ThreadedServerDelegate on_listen() - new thread')
 						c.pipeline.fire(IO::events::Active())
@@ -253,7 +254,6 @@ ns {
 
 		section "UnixStreamServer" {
 			F listen(uss:UnixStreamServer, path:Str, sd:ServerDelegate) {
-				id = 1
 				sock = socket(C_PF_UNIX, C_SOCK_STREAM)
 				uss.sock = sock
 				debug('server', "Sock: ${sock}")
@@ -264,8 +264,7 @@ ns {
 				while true {
 					accept(sock).apply(F(accepted, peer) {
 						debug('server', "Connection socket: ${accepted}")
-						c = Connection(uss, accepted).set('id', id)
-						id += 1
+						c = Connection(uss, accepted)
 						debug('server', 'Calling delegate on_connect')
 						sd.on_connect(c)
 						debug('server', 'After delegate on_connect')
