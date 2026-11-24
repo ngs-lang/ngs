@@ -85,6 +85,24 @@ ns {
 			})
 		}
 
+		doc Receive data from a socket, using RECVFROM(2). Throws net::NetworkError on failure.
+		doc socket - socket file descriptor, as returned by socket()
+		doc length - maximal number of bytes to receive
+		doc flags - for example C_MSG_PEEK
+		doc %RET - Arr: [data, address] - the data (Str) and the sender address (c_sockaddr or a subtype, null when not reported, e.g. TCP)
+		doc %EX - s = socket(C_PF_INET, C_SOCK_DGRAM)
+		doc %EX - s.bind(c_sockaddr_in("127.0.0.1", 0))
+		doc %EX - s.recvfrom(1024)  # waits for a datagram, e.g. ["hello", <c_sockaddr_in>]
+		F recvfrom(socket:Int, length:Int, flags:Int=0) _while_eintr({
+			socket.c_recvfrom(length, flags).apply(F(ret, data, address) {
+				ret._assert('recvfrom')
+				[data, address]
+			})
+		})
+
+		TEST net::tests::recvfrom_datagram(); true
+		TEST { recvfrom(-1, 1) }.assert(net::NetworkError)
+
 		global listen
 		F listen(sock:Int, backlog:Int) c_listen(sock, backlog)._assert('listen')
 
@@ -503,6 +521,23 @@ ns {
 					conn.c_recvfrom(1024, 0).assert([0, "", null], "c_recvfrom() returns an empty Str at end of stream")
 					conn.close()
 				})
+				server.close()
+			}
+
+			F recvfrom_datagram() {
+				server = socket(C_PF_INET, C_SOCK_DGRAM)
+				server.bind(c_sockaddr_in("127.0.0.1", 0))
+				client = socket(C_PF_INET, C_SOCK_DGRAM)
+				client.connect(server.getsockname())
+				client.send("hello")
+				client.send("world")
+				server.recvfrom(1024, C_MSG_PEEK)[0].assert("hello", "recvfrom() peeks with C_MSG_PEEK")
+				server.recvfrom(3).apply(F(data, address) {
+					data.assert("hel", "recvfrom() returns at most length bytes of the datagram")
+					address.sin_port.assert(client.getsockname().sin_port, "recvfrom() returns the sender address")
+				})
+				server.recvfrom(1024)[0].assert("world", "recvfrom() consumes the datagram")
+				client.close()
 				server.close()
 			}
 

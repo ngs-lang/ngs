@@ -54,6 +54,7 @@
 * Add `getsockname(Int)` - local address of a socket
 * Add `getsockopt(Int, Int, Int)`
 * Add `accept(Int)`
+* Add `recvfrom(Int, Int, Int=0)` - returns `[data, address]`
 * Add `c_fcntl(Int, Int, Int)`
 * Add FCNTL(2) constants `C_F_*`, `C_FD_CLOEXEC`, `C_O_NONBLOCK`, `C_O_APPEND`
 * Add `c_getsockopt(Int, Int, Int)`
