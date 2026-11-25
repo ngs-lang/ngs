@@ -71,6 +71,7 @@
 * Add experimental `DynVar(Type)`
 * `ns { }` binds `DynVar(Namespace)` to the namespace being defined
 * `Test(Str, Fun)` inside `ns { }` becomes the namespace's member
+* Add `decode(Str, Str)`, `decode(Str, Int)` and `decode(Str, Bool)`
 
 ### Fixes and improvements
 * Fix subcommand exit code
@@ -137,8 +138,11 @@
 * Document `$[...]`
 * Document `guard` in `catch` clauses
 * Document that a `Fun` default value (`dflt` etc.) is called to get the value
+* Fix `decode(Str, AnyOf)` throwing `MethodNotFound` for a type without `decode()`
+* Fix `main` rejecting arguments for parameters with `AnyOf`
 
 ### Breaking changes
+* `decode(Str, Type)` now throws `DecodeFail`, not `MethodNotFound`, for a type without `decode()`
 * Parameter defaults are now instantiated per call through `instantiate_param_dflt(DEFAULT_FROM_DEFINITION)`, which can throw `MethodNotFound`.
 * Fix `copy(Set)`, `Set + Set` and `inspect(Set)` hardcoding `Set` instead of the value's exact type.
 * `Set + Set` now throws `InvalidArgument` unless both operands are of the same type.

@@ -69,11 +69,6 @@ ns {
 			arg
 		}
 
-		# TODO: check, one of the calls is outside try-catch
-		F decode_hack(arg, t:Type) arg.decode(t)
-		F decode_hack(arg, n:Int) arg.decode(Int).assert(n)
-		F decode_hack(arg, s:Str) arg.assert(s)
-
 		accepting_named_arguments = true
 		positionals = []
 		for arg in argv_iter = Iter(argv) {
@@ -118,7 +113,7 @@ ns {
 					}
 					arg = next_arg()
 					try {
-						set_match(arg.decode_hack(mp[param_name].type))
+						set_match(arg.decode(mp[param_name].type))
 					} catch(e) {
 						b.return(ParamsMatchN().set('message', "Failed to decode parameter ${mp[param_name].name} - type or pattern mismatch"))
 
@@ -155,7 +150,7 @@ ns {
 			}
 			debug("ARGV_MATCHER", "Setting matched args idx=$idx arg=$arg type-to-convert-to=${mp[idx].type}")
 			try {
-				v = arg.decode_hack(mp[idx].type)
+				v = arg.decode(mp[idx].type)
 			} catch(e) {
 				b.return(ParamsMatchN().set('message', "Failed to decode parameter ${mp[idx].name} - type or pattern mismatch"))
 
@@ -183,6 +178,7 @@ ns {
 	TEST (["A", "C", "D", "--b", "B"] ~ ArgvMatcher("positionals", "a") do F(a,b) 7).args == %[%[A C D] B]
 	TEST ((["A", "C", "D", "--b", "B"] ~ ArgvMatcher("positionals", "a") do F(a,b=null) 7) =~ {"args": [%[A C D]], "kwargs": %{b B}})
 	TEST ArgvMatcher; (["1", "1.0"] ~ F(i:Int, r:Real) 7).args == %[1 1.0]
+	TEST ArgvMatcher; (["5"] ~ F(version:AnyOf("latest", Int)) 7).args == [5]
 	TEST ArgvMatcher; (["--a-b"] ~ F(a_b:Bool=false) 7).kwargs == {"a_b": true}
 	TEST ArgvMatcher; (["--a-b", "X"] ~ F(**kw) 7).kwargs == {"a_b": "X"}
 }

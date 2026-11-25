@@ -2152,6 +2152,26 @@ section "AnyOf(ArrLike)" {
 	doc %RET - Str
 	F code(a:AnyOf) "AnyOf(${a.map(code).join(', ')})"
 
+}
+
+section "decode(Str, ...)" {
+	# Must be defined before all other decode() methods
+	doc Fallback for types without decode().
+	doc Throws DecodeFail.
+	F decode(s:Str, t:Type) throw DecodeFail("No decoder for type ${t.name}").set(value=s, target_type=t)
+
+	doc Decode to the given literal.
+	doc Throws DecodeFail if s does not decode to literal.
+	doc %RET - literal
+	doc %EX - "5".decode(5)  # 5
+	F decode(s:Str, literal:AnyOf(Str, Int, Bool)) {
+		try {
+			s.decode(Type(literal)).assert(Lit(literal))
+		} catch(e:AnyOf(DecodeFail, AssertFail)) {
+			throw DecodeFail("Failed to decode value", e).set(value=s, target=literal)
+		}
+	}
+
 	doc Try to decode to any of the alternatives in a.
 	doc Throws DecodeFail if none of the alternatives worked.
 	doc %RET - result of decoding one of the alternatives in a.
@@ -2166,6 +2186,11 @@ section "AnyOf(ArrLike)" {
 		throw DecodeFail("Failed to decode value").set('value', s).set('target', a)
 	}
 
+	TEST "5".decode(AnyOf("latest", 1, Int)) == 5
+	TEST "latest".decode(AnyOf(1, "latest")) == "latest"
+	TEST "yes".decode(true) == true
+	TEST { "x".decode(5) }.assert(DecodeFail).target == 5
+	TEST { "5".decode(Arr) }.assert(DecodeFail).target_type == Arr
 }
 
 section "AllOf(ArrLike)" {
