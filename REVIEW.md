@@ -2,18 +2,31 @@
 
 Feel free to propose additional review phases per case.
 
-After each run, propose additions/changes/removals to the review process but only if anything significant comes up.
+After each run, propose improvement edits to REVIEW.md and/or AGENTS.md but only if anything significant comes up.
 
 Recommended review agents: one per section, running in parallel with no shared context with the implementer. Non-exhaustive list:
 
+* Problem and solution
+    * Doubt the definition of the problem. Is it the real problem, or a symptom or a special case of another one?
+    * Check that the solution is the best one for the problem: simplest, most semantically correct, etc. Compare with alternatives.
+    * Also for what the brief lists as decided
 * Code Quality
     * Naming. Not too specific. Not too generic. Parameter name corresponds to semantics of how it's being used inside the function.
+        * Not a word that is special in NGS, e.g. `collector`
+    * Readability. Each line is clear at first read to someone who didn't write it.
+        * Named items instead of indexes: `.apply(F(ret, data, address) {...})`, not `.{ A[0] ... A[1..3] }`
+        * In C, one initialized variable per declaration line
     * Type hierarchy. Each subtype passes the "X is a Y" test; shared parts go to a common parent.
+        * One type doing several jobs is split into one subtype per job: look for fields used only by some instances (null in the others), and methods that branch on which job the instance does
+        * The constructor (or the method that creates it) returns the subtype for the input
+        * `if`s in methods are a code smell pointing to missing subtyping
     * List design decisions and validate one by one.
+    * To support human review for the sake of code quality, propose to split the changes to phases, each with own commit. Standalone logical units, each can be benefitial without the next ones. Assume reviews of phases won't be adjacent in time.
 * Alignment with the rest of the language. 
     * Non-NGS artifacts (e.g. TextMate grammar, VS Code manifest) follow their own ecosystem's conventions and documented fields
     * Leaning into types, subtypes, multiple dispatch, `guard`s, pattern matching whenever possible.
         * patterns - Stdlib can be an exception for performance reasons, case dependent.
+        * A method that picks a case at the top (`if CASE { ...; return }`, then the other case) is split into one method per case, chosen by `guard` or parameter types
     * Use validate() for argument validation.
     * Use assert() for invariants.
     * Behave like other similar types and methods
@@ -35,6 +48,8 @@ Recommended review agents: one per section, running in parallel with no shared c
 * API ergonomics
     * Write 2-5 realistic uses. Looks clean?
     * Compare to other languages and frameworks
+    * State in one sentence what each new method promises. Try to break it with arguments of every kind it accepts, including subtypes and negations (`Not(5)`).
+        * Also for an API listed as decided in the brief
 * Tests
     * One `TEST` (or one case, in any other test format) per behavior added or fixed
     * No variants of the same case, and no tests for behavior already covered
