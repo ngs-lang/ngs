@@ -7,6 +7,7 @@
 * Fix call arguments without a separator between them parsing as separate arguments (`f(1"x")`)
 * Fix `Hash(Box)` (and therefore `Str(Box)` and `inspect(Box)`)
 * `inspect(List)` shows its items
+* `c_poll(Arr, Int)` returns null revents when `poll()` fails
 
 ## 2026-11-28 Version 0.3.0
 

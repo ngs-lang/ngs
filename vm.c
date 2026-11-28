@@ -1744,7 +1744,7 @@ METHOD_RESULT native_c_poll METHOD_PARAMS {
 	}
 	ret = make_array(2);
 	ARRAY_ITEMS(ret)[0] = MAKE_INT(status);
-	ARRAY_ITEMS(ret)[1] = revents;
+	ARRAY_ITEMS(ret)[1] = status == -1 ? MAKE_NULL : revents;
 	METHOD_RETURN(ret);
 }
 #endif
@@ -2237,7 +2237,6 @@ METHOD_RESULT native_c_getsockname METHOD_PARAMS {
 	struct sockaddr_storage ss;
 	socklen_t len = sizeof(ss);
 	int r;
-	// Allocated before the call so that errno stays as getsockname() set it
 	VALUE ret = make_array(2), addr = MAKE_NULL;
 	memset(&ss, 0, sizeof(ss));
 	r = getsockname(GET_INT(argv[0]), (struct sockaddr *) &ss, &len);
@@ -2255,7 +2254,6 @@ METHOD_RESULT native_c_getsockopt METHOD_PARAMS {
 	int value = 0;
 	socklen_t len = sizeof(value);
 	int r;
-	// Allocated before the call so that errno stays as getsockopt() set it
 	VALUE ret = make_array(2);
 	r = getsockopt(GET_INT(argv[0]), GET_INT(argv[1]), GET_INT(argv[2]), &value, &len);
 	ARRAY_ITEMS(ret)[0] = MAKE_INT(r);
@@ -2272,7 +2270,6 @@ METHOD_RESULT native_c_accept METHOD_PARAMS {
 	struct sockaddr_storage ss;
 	socklen_t len = sizeof(ss);
 	int r;
-	// Allocated before the call so that errno stays as accept() set it
 	VALUE ret = make_array(2), addr = MAKE_NULL;
 	memset(&ss, 0, sizeof(ss));
 	r = accept(GET_INT(argv[0]), (struct sockaddr *) &ss, &len);
@@ -2292,7 +2289,6 @@ METHOD_RESULT native_c_recvfrom METHOD_PARAMS {
 	struct sockaddr_storage ss;
 	socklen_t len = sizeof(ss);
 	ssize_t r;
-	// Allocated before the call so that errno stays as recvfrom() set it
 	VALUE buf = make_string_of_len(NULL, GET_INT(argv[1]));
 	VALUE ret = make_array(3);
 	VALUE addr = MAKE_NULL;
@@ -3367,6 +3363,8 @@ void vm_init(VM *vm, int argc, char **argv) {
 	_doc(vm, "%RET", "Int - number of bytes written or -1");
 #ifdef HAVE_POLL_H
 	register_global_func(vm, 0, "c_poll",   &native_c_poll,            2, "fds_evs",  vm->Arr, "timeout", vm->Int);
+	_doc(vm, "", "Call POLL(2)");
+	_doc(vm, "%RET", "Array with 2 items: poll() return value (the number of ready fds, 0 on timeout, -1 on error), revents: Arr of Int, null on error");
 	set_hash_key(FEATURES, make_string("poll"), MAKE_TRUE);
 #else
 	set_hash_key(FEATURES, make_string("poll"), MAKE_FALSE);
