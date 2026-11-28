@@ -36,8 +36,8 @@ clean:
 	rm -rf build
 
 .PHONY: update-syntax
-update-syntax:
-	./helper-scripts/update-syntax.ngs
+update-syntax: build
+	./build/ngs helper-scripts/update-syntax.ngs
 
 .PHONY: setup-dev-env
 setup-dev-env: dir := $(abspath $(shell pwd))
