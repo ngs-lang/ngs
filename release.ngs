@@ -1,191 +1,205 @@
 #!/usr/bin/env ngs
 
-# Source document: release.md
-# Source document: https://github.com/ngs-lang/ngs/blob/feature/release-actions/.github/workflows/release-snap.yml
-# GitHub workflow jobs API description: https://docs.github.com/en/rest/reference/actions#workflow-jobs
+# GitHub workflow runs API: https://docs.github.com/en/rest/actions/workflow-runs
+# GitHub workflow jobs API: https://docs.github.com/en/rest/actions/workflow-jobs
 
 ns {
 
-	source_branch = 'dev'
-	target_branch = 'master'
-
-	F curl_gh_api(argv:Arr) {
-		argv .= map(F(a) a.replace('{owner}', 'ngs-lang').replace('{repo}', 'ngs').replace(/^\//, 'https://api.github.com/'))
-		``log: curl -sS -H "Accept: application/vnd.github.v3+json" $*argv``
-	}
-
-	F curl_gh_api(s:Str) curl_gh_api([s])
-
-	F wait_for_build(commit_id) {
-		log("Waiting for the build run to appear")
-		$(log: sleep 90)
-		wf_run = retry(
-			times = 5
-			sleep = 60
-			body = {
-				curl_gh_api('/repos/{owner}/{repo}/actions/runs').workflow_runs.the_one(pattern={'head_commit': {'id': commit_id}}, found_none={null})
-			}
-		)
-		assert(wf_run, {'name': 'Build'})
-		log("Build run appeared: id ${wf_run.id} url ${wf_run.url}")
-
-		log("Waiting for the build to finish")
-		$(log: sleep 120)
-		retry(
-			times = 10
-			sleep = 60
-			body = {
-				ret = curl_gh_api(wf_run.url).assert({'conclusion': AnyOf(null, 'success')}, 'Expected successful build but it failed')
-				ret.conclusion == 'success'
-			}
-		)
-	}
-
-	doc Set do_source_dir - used for development of this script
-	F main(do_source_dir:Bool=true, to_test_branch:Bool=false) {
-
-		assert(Program('curl'))
-		read('version.h').assert(Ifx('-alpha'))
-		`aws s3 ls s3://01.ngs-lang.org/doc/` # $(...) is locally undefined here
-
-		section 'Local, specialized $()' {
-			cur_dir = null
-			# F run(...) { ... } -- super() won't work
-			run = F(cp:CommandsPipeline) {
-				cp.commands.each(F(c) c.options.log = true)
-				if cur_dir {
-					cp.commands.each(F(c) c.options.dflt('cd', cur_dir))
-				}
-				super(cp)
-			}
-
-			orig_dollar_parens = globals()['$()']
-			($()) = MultiMethod([orig_dollar_parens, run])
-
-			F cd(dir:Path, cb:Fun) {
-				cur_dir = dir
-				finally(cb, {cur_dir = null})
-			}
+	section 'Log every $()' {
+		orig_dollar_parens = globals()['$()']
+		logged = F(cp:CommandsPipeline) {
+			cp.commands.each(F(c) c.options.log = true)
+			super(cp)
 		}
+		($()) = MultiMethod([orig_dollar_parens, logged])
+	}
 
-		warn("NGS release script - Work in progress")
+	LIB = realpath('lib')
 
-		section "Sanity of doc/out/" {
-			log("Checking whether file system at doc/out is case sensitive")
+	F curl_gh_api(path:Str) ``curl -fsS -H "Accept: application/vnd.github+json" "https://api.github.com/repos/ngs-lang/ngs${path}"``
+
+	F wait_for_build(commit:Str) {
+		log("Waiting for the Build run of ${commit} to appear")
+		run_id = retry(times=30, sleep=60, body={
+			try {
+				curl_gh_api("/actions/runs?head_sha=${commit}").workflow_runs.the_one({'name': 'Build'}, X.id, found_none=null)
+			} catch(e:ProcessFail) {
+				null
+			}
+		})
+		log("Waiting for the Build run https://github.com/ngs-lang/ngs/actions/runs/${run_id} to succeed")
+		reported_attempt = null
+		# Every 120 s: GitHub allows 60 unauthenticated requests per hour. A failed request (limit, network) is retried
+		retry(times=720, sleep=120, body={
+			try {
+				build_run = curl_gh_api("/actions/runs/${run_id}")
+				if build_run =~ {'status': 'completed', 'conclusion': Not('success'), 'run_attempt': Not(reported_attempt)} {
+					warn("Build run ${run_id} attempt ${build_run.run_attempt}: ${build_run.conclusion}. Failed jobs:")
+					curl_gh_api("/actions/runs/${run_id}/attempts/${build_run.run_attempt}/jobs?per_page=100").jobs.filter({'conclusion': 'failure'}).each(F(j) warn("  ${j.name} ${j.html_url}"))
+					warn("Rerun the failed jobs (gh run rerun ${run_id} --failed, or the run's page). Waiting for the rerun")
+					reported_attempt = build_run.run_attempt
+				}
+				build_run.conclusion == 'success'
+			} catch(e:ProcessFail) {
+				false
+			}
+		})
+	}
+
+	F prerequisites(dry_run:Bool) {
+		assert(Program('curl'))
+		section "doc/out is case sensitive" {
 			$(touch doc/out/a doc/out/A)
 			$(ok:[0,1] rm doc/out/a doc/out/A).assert("File system at doc/out/ is not case sensitive")
-
-			# Setup on MacOS: disk utility, create case sensitive "ngs-doc" volume
-			# mkdir /Volumes/ngs-doc/out
-			# cd doc
-			# ln -s /Volumes/ngs-doc/out
 		}
+		dry_run returns
+		$(aws s3 ls s3://01.ngs-lang.org/doc/)
+		$(git push --dry-run origin dev)
+	}
 
-		$(git fetch --all)
-		if `git log --no-merges $target_branch "^${source_branch}"` {
-			exit("There are commits on the ${target_branch} branch which are not in the ${source_branch} branch. Please review the changes")
+	doc %RET - the version to release
+	F update_dev(commit) {
+		`git status --porcelain`.assert('', 'The working tree is not clean')
+		`line: git branch --show-current`.assert('dev', 'Check out dev first')
+		$(git fetch origin)
+		dev = `line: git rev-parse dev`
+		`line: git rev-parse origin/dev`.assert(dev, 'dev differs from origin/dev')
+		if commit {
+			dev.assert(commit, "origin/dev is not ${commit}")
 		}
+		(read('version.h').assert(Ifx('-alpha'), 'version.h has no -alpha') =~ /"([0-9.]+)-alpha"/)[0]
+	}
 
-		tmp_dir = TmpDir(KeepOnErrorCleanupPolicy())
-		log("Using temporary directory ${tmp_dir}")
-		for b in [source_branch, target_branch] {
-			branch_dir = tmp_dir / b
-			$(cp -a . $branch_dir)
-			$(cd:branch_dir git reset --hard)
-			$(cd:branch_dir git checkout $b)
+	F check_ancestor() {
+		$(ok:[0,1] git merge-base --is-ancestor origin/master origin/dev) returns
+		echo(`git log --oneline origin/dev..origin/master`)
+		exit("origin/master has commits that are not on origin/dev. Merge origin/master into dev, as a reviewed change, then rerun")
+	}
+
+	F build_and_test() {
+		$(rm -rf build)
+		$(make build)
+		$(env "NGS_PATH=${LIB}" make tests)
+	}
+
+	F update_syntax_lists() {
+		syntax_files = %[vim/syntax/ngs.vim vscode/syntaxes/ngs-builtins.tmLanguage.json]
+		$(env "NGS_PATH=${LIB}" ./build/ngs helper-scripts/update-syntax.ngs .)
+		$(ok:[0,1] git diff --quiet $*syntax_files) returns
+		$(git commit -m "Update syntax lists" $*syntax_files)
+	}
+
+	F set_badge_branch(branch:Str) File('readme.md').replace(/(?<=branch=|branch%3A)[a-z]+/, branch)
+
+	F release_edits(version:Str) {
+		File('version.h').replace('-alpha', '')
+		heading = "## (UNRELEASED) Version ${version}"
+		read('CHANGELOG.md').lines()[0].assert(heading, 'CHANGELOG.md does not start with the heading of the version')
+		File('CHANGELOG.md').replace(heading, "## ${Time().Str('%Y-%m-%d')} Version ${version}")
+		set_badge_branch('master')
+		%[readme.md site/index.html].each(F(f) File(f).replace(/(?<=ngs-lang\/ngs@v)[0-9.]+/, version))
+		File('snap/snapcraft.yaml').replace(/(?<=version: ')[0-9.]+(?=')/, version)
+	}
+
+	F bump_edits(version:Str) {
+		new_version = version.replace(/[0-9]+$/, F(patch) Str(patch.Int() + 1))
+		File('version.h').replace(/(?<=")[0-9.]+(?=")/, "${new_version}-alpha")
+		File('snap/snapcraft.yaml').replace(/(?<=version: ')[0-9.]+(?=')/, new_version)
+		File('CHANGELOG.md').lines(["## (UNRELEASED) Version ${new_version}", ''] + File('CHANGELOG.md').lines())
+		set_badge_branch('dev')
+	}
+
+	doc Allowlist check of HEAD's diff
+	F check_diff() {
+		allowed = {
+			'version.h': Pfx('#define NGS_VERSION ')
+			'CHANGELOG.md': AnyOf(/^## .* Version [0-9.]+$/, '')
+			'snap/snapcraft.yaml': Pfx("version: '")
+			'readme.md': AnyOf(Ifx('/workflows/Build/badge.svg?branch='), Pfx('  - uses: ngs-lang/ngs@v'))
+			'site/index.html': Ifx('ngs-lang/ngs@v')
 		}
-		source_dir = tmp_dir / source_branch
-		target_dir = tmp_dir / target_branch
-
-		if do_source_dir {
-			cd(source_dir, {
-				$(rm -rf build)
-				$(make build)
-				$(env "NGS_PATH=${source_dir / 'lib'}" make tests)
-				$(make update-syntax)
-				syntax_files = %[vim/syntax/ngs.vim vscode/syntaxes/ngs-builtins.tmLanguage.json]
-				# https://stackoverflow.com/questions/17797740/check-if-specific-file-in-git-repository-has-changed
-				if $(ok:[0,1] git diff --exit-code $*syntax_files).not() {
-					$(git commit -m "Update syntax lists" -i $*syntax_files)
-					$(git push)
-				}
-
-				File(source_dir / 'CHANGELOG.md').replace('(UNRELEASED)', Time().Str("%Y-%m-%d"))
-				$(ok:1 git diff --exit-code ${source_dir / 'CHANGELOG.md'}).stdout.has('-## (UNRELEASED)').assert()
-				$(git commit -m 'Preparing for release' -i 'CHANGELOG.md')
-				$(git push)
-				commit_id = $(git log -1 '--pretty=format:%H').stdout.lines()[0]
-				log("Commit of CHANGELOG.md update: ${commit_id}")
-				wait_for_build(commit_id)
+		`git diff --name-only "HEAD~1"`.lines().each(F(f) {
+			pattern = allowed.get(f).assert(Not(null), "Unexpected file in the commit: ${f}")
+			diff = `git diff -U0 "HEAD~1" -- $f`.lines()
+			diff[(diff.index(Pfx('+++ ')) + 1)..null].reject(Pfx('@@')).each(F(line) {
+				line[1..null].assert(pattern, "Unexpected line in ${f}: ${line}")
 			})
-		}
-
-		cd(target_dir, {
-			$(git remote add source_dir $source_dir)
-			$(git fetch source_dir)
-			if to_test_branch {
-				$(git checkout -b release-test)
-			}
-			$(git merge --no-commit "source_dir/${source_branch}")
-			File(target_dir / 'version.h').replace('-alpha', '')
-			$(ok:1 git diff --exit-code ${target_dir / 'version.h'})
-			$(git add version.h)
-			$(rm -rf build)
-			$(make build)
-			$(env "NGS_PATH=${target_dir / 'lib'}" make tests)
-
-			# TODO # $(git diff)
-			version = $(./build/ngs --version).stdout.lines()[0]
-
-			section "Prepare Documentation" {
-				$(rm -rf ${target_dir / 'doc' / 'out' / version})
-				$(cd:(target_dir / 'doc') env "NGS_PATH=${target_dir / 'lib'}" ../build/ngs ./make.ngs out)
-				$(ok:[0, 1] cd:(target_dir / 'doc' / 'out') rm latest)
-				$(cd:(target_dir / 'doc' / 'out') ln -s $version latest)
-				$(cd:(target_dir / 'doc') open -a Safari -W "out/${version}/index.html")  # XXX: MacOS specific
-			}
-
-			$(git commit -am "Releasing version: ${version}")
-			if to_test_branch {
-				$(git push --set-upstream origin release-test)
-			} else {
-				$(git push)
-			}
-			commit_id = $(git log -1 '--pretty=format:%H').stdout.lines()[0]
-			log("Commit of the release: ${commit_id}")
-			wait_for_build(commit_id)
-			$(git tag "v${version}")
-			$(git push origin "v${version}")
-
-			# Deletes the test branch, not that useful # $(git push origin ":release-test" "v${version}")
-
-			echo("Please create release on GitHub - https://github.com/ngs-lang/ngs/releases/new - ${version}")
-			echo("Please release snap")
-
-			section "Publish Documentation" {
-				$(aws s3 sync --acl public-read doc/out/ s3://01.ngs-lang.org/doc/)
-				$(cd:(target_dir / 'site') ./update.ngs)
-			}
-
 		})
+	}
 
-		if do_source_dir {
-			cd(source_dir, {
-				version = $(cd:target_dir ./build/ngs --version).stdout.lines()[0]
-				t = version.split(".")
-				new_version="${t[0]}.${t[1]}.${t[2].Int()+1}"
-				File(source_dir / "version.h").replace(/(?<=").+(?=")/, "${new_version}-alpha")
-				File(source_dir / "snap" / "snapcraft.yaml").replace(/(?<=version: ')[0-9.]+(?=')/, new_version)
-				new_changelog = ["## (UNRELEASED) Version ${new_version}", ""] + File(source_dir / 'CHANGELOG.md').lines()
-				File(source_dir / 'CHANGELOG.md').lines(new_changelog)
-				$(git commit -am 'Organizing after release')
-				$(git push)
-			})
+	F build_docs(version:Str) {
+		$(rm -rf "doc/out/${version}")
+		$(cd:'doc' env "NGS_PATH=${LIB}" ../build/ngs ./make.ngs out)
+		$(cd:'doc/out' ln -sfn $version latest)
+		root = 'doc/out' / version
+		expected = ['index.html', 'generated/index.html'] + `ls doc`.lines().filter(Sfx('.1.md')).map(F(f) "man/${f - Sfx('.md')}.html")
+		missing = expected.reject(F(p) Bool(Path(root / p)))
+		missing.each(echo)
+		assert(missing, [], 'Missing doc pages')
+		read(root / 'index.html').assert(Ifx(version), 'Version not in doc index.html')
+		pages = `find $root -name '*.html'`.lines()
+		broken = pages.map(F(page) {
+			page_dir = page.replace(/\/[^\/]*$/, '')
+			hrefs = (read(page) ~~ /<[a-z]+\s[^>]*href="([^"#:]+)(?:#[^"]*)?"/).map(F(m) m[1])
+			hrefs.reject(F(h) Bool(Path(page_dir / decode_uri_component(h)))).map("${page}: " + X)
+		}).flatten()
+		broken.each(echo)
+		assert(broken, [], 'Broken local links in the docs')
+		log("Docs OK: ${pages.len()} pages")
+	}
 
-			$(git pull)
-			$(rm -rf build)
-			echo("Review the pull and then build: make build")
+	doc commit - the commit of origin/dev to release, printed by the dry run
+	doc dry_run - run the local steps only, print the rest
+	F main(commit:Str=null, dry_run:Bool=false) {
+		(commit or dry_run).assert('Run with --dry_run first, then with --commit COMMIT that it prints')
+
+		F unless_dry_run(what:Str, body:Fun) body()
+
+		F unless_dry_run(what:Str, body:Fun) {
+			guard dry_run
+			log("Dry run, skipping: ${what}")
 		}
 
+		version = update_dev(commit)
+		prerequisites(dry_run)
+		check_ancestor()
+		build_and_test()
+		update_syntax_lists()
+		release_edits(version)
+		build_and_test()
+		build_docs(version)
+		$(git commit -am "Release ${version}")
+		check_diff()
+		release_commit = `line: git rev-parse HEAD`
+		unless_dry_run("push to the temporary branch", {
+			$(git push origin "HEAD:refs/heads/release-${version}")
+		})
+		unless_dry_run("wait for CI", { wait_for_build(release_commit) })
+		$(git tag "v${version}")
+		unless_dry_run("atomic push of dev, master and the tag", {
+			try {
+				$(git push --atomic origin "${release_commit}:refs/heads/dev" "${release_commit}:refs/heads/master" "v${version}")
+			} catch(e:ProcessFail) {
+				exit("Push refused. To start over: git tag -d v${version}; git fetch origin; git reset --hard origin/dev; git push origin --delete release-${version}; then a new dry run, and a run with the --commit it prints")
+			}
+		})
+		unless_dry_run("delete the temporary branch", {
+			$(git push origin --delete "release-${version}")
+		})
+		unless_dry_run("docs to S3, site update", {
+			$(aws s3 sync --acl public-read doc/out/ s3://01.ngs-lang.org/doc/)
+			retry(times=3, sleep=10, fail_cb={ exit("Site update failed. To finish: cd site && NGS_PATH=${LIB} ../build/ngs ./update.ngs") }, body={
+				$(ok: cd:'site' env "NGS_PATH=${LIB}" ../build/ngs ./update.ngs)
+			})
+		})
+		bump_edits(version)
+		$(git commit -am 'Organizing after release')
+		check_diff()
+		unless_dry_run("push dev", { $(git push origin dev) })
+		if dry_run {
+			echo("Dry run OK. To release: ngs release.ngs --commit ${`line: git rev-parse origin/dev`}")
+		} else {
+			echo("Released ${version}. Next: GitHub release, gh release create v${version} --notes-file FILE, FILE = the CHANGELOG.md section of ${version}")
+		}
 	}
 }
