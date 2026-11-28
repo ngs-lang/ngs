@@ -917,6 +917,7 @@ METHOD_RESULT native_index_set_arr_range_arr EXT_METHOD_PARAMS {
 	}
 	memcpy(&ARRAY_ITEMS(argv[0])[GET_INT(start) + OBJ_LEN(argv[2])], old_data + GET_INT(end) * sizeof(VALUE), (OBJ_LEN(argv[0]) - GET_INT(end)) * sizeof(VALUE));
 	OBJ_LEN(argv[0]) = new_total_len;
+	((VAR_LEN_OBJECT *) argv[0].ptr)->allocated = new_total_len;
 	METHOD_RETURN(argv[2]);
 }
 
