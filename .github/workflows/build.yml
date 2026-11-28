@@ -19,7 +19,7 @@ jobs:
           - {version: 17, package: clang, cc: clang, cxx: clang++}
           - {version: 18, package: clang, cc: clang, cxx: clang++}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Setup Compiler
         run: |
           sudo apt-get update
@@ -48,7 +48,7 @@ jobs:
       image: ${{ matrix.container }}
       options: --user root
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Setup Compiler
         run: |
           apt-get update
@@ -73,7 +73,7 @@ jobs:
       image: ${{ matrix.container }}
       options: --user root
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Setup Compiler
         run: |
           apt-get update
@@ -98,7 +98,7 @@ jobs:
       image: ${{ matrix.container }}
       options: --user root
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Setup Compiler
         run: |
           pacman -Syu --noconfirm
@@ -123,7 +123,7 @@ jobs:
       image: ${{ matrix.container }}
       options: --user root
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install AmazonLinux deps needed specifically for GitHub action
         if: startsWith(matrix.container, 'amazonlinux')
         run: yum -y install tar xz gzip
@@ -148,7 +148,7 @@ jobs:
           - { version: 15, package: gcc, cc: gcc, cxx: g++ }
           - { version: latest, package: clang, cc: clang, cxx: clang++ }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Setup gcc
         if: startsWith(matrix.compiler.package, 'gcc')
         run: |
@@ -172,7 +172,7 @@ jobs:
         container: [ "bookworm" ] # Has GCC 12
         arch: [ "aarch64", "s390x", "ppc64le" ]   # , "armv6", "armv7" -- 32 bits archs, currently not supported by ngs
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: uraimo/run-on-arch-action@v3
         name: Run commands
         id: runcmd
