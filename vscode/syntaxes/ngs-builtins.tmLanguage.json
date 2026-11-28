@@ -19,7 +19,7 @@
         },
         {
           "name": "support.type.ngs",
-          "match": "\\b(?:DecodeFail|DecodeHints|Deep|DeepCopyable|DelimStr|DeprecatedTopLevelHashlike|Diff|Dir|DirFail|DivisionByZero|DlopenFail|DontKnowHowToCall|Duration)\\b"
+          "match": "\\b(?:DecodeFail|DecodeHints|Deep|DeepCopyable|DelimStr|DeprecatedTopLevelHashlike|Diff|Dir|DirFail|DivisionByZero|DlopenFail|DontKnowHowToCall|Duration|DynVar)\\b"
         },
         {
           "name": "support.type.ngs",
@@ -83,7 +83,7 @@
         },
         {
           "name": "support.type.ngs",
-          "match": "\\b(?:Table|Terminal|TestFail|TestMessage|TestsResults|Thread|ThreadFail|ThreadedExecutor|Threads|Time|TimeFail|TmpDir|TmpFile|TmpFsObj|TmuxTerminal|TrContext|TrFail|TrTopLevelSkipFail|Transformed|TtyCheckFail|Type)\\b"
+          "match": "\\b(?:Table|Terminal|Test|TestFail|TestMessage|TestsResults|Thread|ThreadFail|ThreadedExecutor|Threads|Time|TimeFail|TmpDir|TmpFile|TmpFsObj|TmuxTerminal|TrContext|TrFail|TrTopLevelSkipFail|Transformed|TtyCheckFail|Type)\\b"
         },
         {
           "name": "support.type.ngs",
@@ -143,7 +143,7 @@
         },
         {
           "name": "support.function.ngs",
-          "match": "\\b(?:c_accept|c_access|c_bind|c_chdir|c_close|c_closedir|c_connect|c_dlopen|c_dup2|c_errno|c_execve|c_exit|c_ffi_call|c_ffi_prep_cif|c_fork|c_fstat|c_getpid|c_getppid|c_getsockname|c_gettimeofday|c_gmtime|c_isatty|c_kill|c_listen|c_localtime|c_lseek|c_lstat|c_mktime|c_nanosleep|c_open|c_opendir|c_pcre2_compile|c_pcre2_match|c_pipe|c_poll|c_pow|c_pthread_attr_init|c_pthread_cond_broadcast|c_pthread_cond_destroy|c_pthread_cond_init|c_pthread_cond_signal|c_pthread_cond_wait|c_pthread_create|c_pthread_join|c_pthread_mutex_init|c_pthread_mutex_lock|c_pthread_mutex_unlock|c_pthread_mutexattr_init|c_pthread_mutexattr_settype|c_pthread_self|c_read|c_readdir|c_realpath|c_recvfrom|c_send|c_socket|c_stat|c_strcasecmp|c_strcmp|c_strerror|c_strftime|c_strptime|c_sysconf|c_time|c_waitid|c_waitpid|c_write|cached|calculate_num_cols_to_show|call|can|ceil|cell_display_width|chdir|child_fd|chr|close|close_reading_end|close_writing_end|code|collector|column|columns|compile|compute_status|config|connect|converge|copy|count|create|created)\\b(?=[ \\t]*\\()"
+          "match": "\\b(?:c_accept|c_access|c_bind|c_chdir|c_close|c_closedir|c_connect|c_dlopen|c_dup2|c_errno|c_execve|c_exit|c_fcntl|c_ffi_call|c_ffi_prep_cif|c_fork|c_fstat|c_getpid|c_getppid|c_getsockname|c_getsockopt|c_gettimeofday|c_gmtime|c_isatty|c_kill|c_listen|c_localtime|c_lseek|c_lstat|c_mktime|c_nanosleep|c_open|c_opendir|c_pcre2_compile|c_pcre2_match|c_pipe|c_poll|c_pow|c_pthread_attr_init|c_pthread_cond_broadcast|c_pthread_cond_destroy|c_pthread_cond_init|c_pthread_cond_signal|c_pthread_cond_wait|c_pthread_create|c_pthread_join|c_pthread_mutex_init|c_pthread_mutex_lock|c_pthread_mutex_unlock|c_pthread_mutexattr_init|c_pthread_mutexattr_settype|c_pthread_self|c_read|c_readdir|c_realpath|c_recvfrom|c_send|c_socket|c_stat|c_strcasecmp|c_strcmp|c_strerror|c_strftime|c_strptime|c_sysconf|c_time|c_waitid|c_waitpid|c_write|cached|calculate_num_cols_to_show|call|can|ceil|cell_display_width|chdir|child_fd|chr|close|close_reading_end|close_writing_end|code|collector|column|columns|compile|compute_status|config|connect|converge|copy|count|create|created)\\b(?=[ \\t]*\\()"
         },
         {
           "name": "support.function.ngs",
@@ -159,7 +159,7 @@
         },
         {
           "name": "support.function.ngs",
-          "match": "\\b(?:get|get_and_update|getsockname|glob|global_not_found_handler|globals|gmtime|group)\\b(?=[ \\t]*\\()"
+          "match": "\\b(?:get|get_and_update|getsockname|getsockopt|glob|global_not_found_handler|globals|gmtime|group)\\b(?=[ \\t]*\\()"
         },
         {
           "name": "support.function.ngs",
@@ -187,7 +187,7 @@
         },
         {
           "name": "support.function.ngs",
-          "match": "\\b(?:next|nextv|none|nop|normalize_presence_list|not|notify|notify_all)\\b(?=[ \\t]*\\()"
+          "match": "\\b(?:next|nextv|none|nop|normalize_presence_list|not|notify|notify_all|ns)\\b(?=[ \\t]*\\()"
         },
         {
           "name": "support.function.ngs",
