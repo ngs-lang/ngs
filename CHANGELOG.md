@@ -74,6 +74,7 @@
 * Add `decode(Str, Str)`, `decode(Str, Int)` and `decode(Str, Bool)`
 
 ### Fixes and improvements
+* Fix broken parameter type links on namespace pages of the generated documentation
 * Fix subcommand exit code
 * Fix `f(**x)` on non-Hash throws `InvalidArgument` now instead of crashing
 * Fix Hash pattern with a pattern key throwing on non-Str keys

@@ -706,7 +706,7 @@
 					x.containing_nd === indexer
 				})
 				DocGroup() with [
-					*methods_in_namespace_and_others[0].map(page_fragment(mmd, X))
+					*methods_in_namespace_and_others[0].map(page_fragment(indexer, X))
 					if methods_in_namespace_and_others[1] {
 						\dl class='unobtrusive' [
 							\dt class='method-signature' [
