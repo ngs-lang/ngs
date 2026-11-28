@@ -12,6 +12,7 @@ Recommended review agents: one per section, running in parallel with no shared c
     * Doubt the definition of the problem. Is it the real problem, or a symptom or a special case of another one?
     * Check that the solution is the best one for the problem: simplest, most semantically correct, etc. Compare with alternatives.
     * Also for what the brief lists as decided
+    * An external facility is used as its docs intend, in the setup the change targets
 * Code Quality
     * Naming. Not too specific. Not too generic. Parameter name corresponds to semantics of how it's being used inside the function.
         * Not a word that is special in NGS, e.g. `collector`
