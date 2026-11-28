@@ -30,16 +30,5 @@ F has_session_status(it:ItermTerminal) {
 	(major > 3) or (major == 3 and Int(m.matches[1]) >= 7)
 }
 
-# TODO: Issue #205 - make status() configurable
-F status(it:ItermTerminal, s:Str) {
-	guard it.has_session_status()
-	hook_key = "iterm_clear_status:${it.fd_in}:${it.fd_out}"
-	if hook_key not in exit_hook {
-		exit_hook[hook_key] = { it.set_session_status('') }
-	}
-	it.set_session_status(s)
-	null
-}
-
 # TODO: https://iterm2.com/documentation-escape-codes.html
 
