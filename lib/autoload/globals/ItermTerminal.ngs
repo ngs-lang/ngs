@@ -4,12 +4,6 @@ doc %STATUS - experimental
 type ItermTerminal(AnsiTerminal)
 
 
-F init(it:ItermTerminal, *args) {
-	super(it, *args)
-	it._status_set_badge_format_done = false
-
-}
-
 F write_iterm_csi(it:ItermTerminal) it.write("\e]1337;")
 F write_iterm_csi(it:ItermTerminal, s:Str) it.write_iterm_csi().write(s)
 F write_iterm_cmd(it:ItermTerminal, s:Str) it.write_iterm_csi(s).write_st()
@@ -19,16 +13,32 @@ F set_badge_format(it:ItermTerminal, fmt:Str) it.write_iterm_cmd("SetBadgeFormat
 
 F set_user_var(it:ItermTerminal, k:Str, v:Str) it.write_iterm_cmd("SetUserVar=${k}=${v.encode_base64()}")
 
+# https://iterm2.com/documentation-session-status.html
+doc Set the session status, shown on the tab
+doc %RET - it
+F set_session_status(it:ItermTerminal, s:Str) {
+	validate(s, 's', Not(/;/))
+	it.write_osc("21337;status=${s}")
+}
+
+# iTerm2 3.7.0 changelog: "Added OSC 21337 for session status"
+doc Whether this iTerm2 shows the session status
+F has_session_status(it:ItermTerminal) {
+	m = it.ver =~ /^(\d+)\.(\d+)/
+	not(m) returns false
+	major = Int(m.matches[0])
+	(major > 3) or (major == 3 and Int(m.matches[1]) >= 7)
+}
+
 # TODO: Issue #205 - make status() configurable
 F status(it:ItermTerminal, s:Str) {
-	if not(it._status_set_badge_format_done) {
-		it.set_badge_format("\\(user.status)")
-		it._status_set_badge_format_done = true
-		exit_hook["iterm_clear_status_badge:${it.fd_in}:${it.fd_out}"] = {
-			it.set_badge_format("")
-		}
+	guard it.has_session_status()
+	hook_key = "iterm_clear_status:${it.fd_in}:${it.fd_out}"
+	if hook_key not in exit_hook {
+		exit_hook[hook_key] = { it.set_session_status('') }
 	}
-	it.set_user_var('status', s)
+	it.set_session_status(s)
+	null
 }
 
 # TODO: https://iterm2.com/documentation-escape-codes.html

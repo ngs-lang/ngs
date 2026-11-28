@@ -4,15 +4,32 @@
 
 }
 
-F init(at:AnsiTerminal, *args) {
-	super(at, *args)
-	at._fd_out_pos = null
-}
-
 F write_csi(at:AnsiTerminal) at.write("\e[")
 F write_csi(at:AnsiTerminal, s:Str) at.write("\e[${s}")
 
 F write_st(at:AnsiTerminal) at.write("\e\\")
+
+# https://invisible-island.net/xterm/ctlseqs/ctlseqs.html OSC
+doc Write an Operating System Command
+doc %RET - at
+F write_osc(at:AnsiTerminal, s:Str) {
+	validate(s, 's', Not(/[\x00-\x1F\x7F]|\xC2[\x80-\x9F]/))
+	at.write("\e]${s}").write_st()
+}
+
+# https://invisible-island.net/xterm/ctlseqs/ctlseqs.html OSC 2
+doc Set the terminal title
+doc %RET - at
+F set_title(at:AnsiTerminal, title:Str) at.write_osc("2;${title}")
+
+# https://invisible-island.net/xterm/ctlseqs/ctlseqs.html XTWINOPS 22 and 23
+doc Save the terminal title
+doc %RET - at
+F push_title(at:AnsiTerminal) at.write_csi("22;2t")
+
+doc Restore the terminal title saved by push_title()
+doc %RET - at
+F pop_title(at:AnsiTerminal) at.write_csi("23;2t")
 
 # https://en.wikipedia.org/wiki/ANSI_escape_code#Examples
 # "Some terminals require the DEC sequences ESC 7 / ESC 8 instead which is more widely supported."
@@ -35,13 +52,12 @@ F arrange_scroll_area(at:AnsiTerminal, start:Int, end:Int) {
 }
 
 F status(at:AnsiTerminal, s:Str) {
-	# TODO maybe: F pos(...) c_lseek(..., 0, "cur")
-	new_fd_out_pos = c_lseek(at.fd_out, 0, "cur")
-	if at._fd_out_pos == new_fd_out_pos {
-		at.move_cursor_up().erase_in_line()
+	hook_key = "restore_title:${at.fd_in}:${at.fd_out}"
+	if hook_key not in exit_hook {
+		at.push_title()
+		exit_hook[hook_key] = { at.pop_title() }
 	}
-	super(at, s)
-	at._fd_out_pos = c_lseek(at.fd_out, 0, "cur")
+	at.set_title(s)
 	null
 }
 

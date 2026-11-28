@@ -8,6 +8,7 @@
 * Fix `Hash(Box)` (and therefore `Str(Box)` and `inspect(Box)`)
 * `inspect(List)` shows its items
 * `c_poll(Arr, Int)` returns null revents when `poll()` fails
+* Improve `status()`
 
 ## 2026-11-28 Version 0.3.0
 
