@@ -702,6 +702,7 @@ VALUE make_regexp(pcre2_code *re, VALUE pattern) {
 // Inspired by utarray.h
 void vlo_ensure_additional_space(VALUE v, size_t n) {
 	VAR_LEN_OBJECT *o;
+	void *items;
 	assert(IS_VLO(v));
 	o = v.ptr;
 	if(o->allocated - o->len < n) {
@@ -711,8 +712,13 @@ void vlo_ensure_additional_space(VALUE v, size_t n) {
 		while(o->allocated - o->len < n) {
 			o->allocated <<= 1;
 		}
-		o->base.val.ptr = NGS_REALLOC(o->base.val.ptr, o->allocated * o->item_size);
-		assert(o->base.val.ptr);
+		// Not NGS_REALLOC: it frees the old buffer, which another thread may still be reading
+		items = NGS_MALLOC(o->allocated * o->item_size);
+		assert(items);
+		if(o->len) {
+			memcpy(items, o->base.val.ptr, o->len * o->item_size);
+		}
+		__atomic_store_n(&o->base.val.ptr, items, __ATOMIC_RELEASE);
 	}
 }
 

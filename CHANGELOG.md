@@ -1,5 +1,8 @@
 ## (UNRELEASED) Version 0.3.1
 
+### Fixes and improvements
+* Fix segfault in `pmap()`, `ptimes()` and `parallel()` under load
+
 ## 2026-11-28 Version 0.3.0
 
 ### New features

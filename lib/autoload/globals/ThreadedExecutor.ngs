@@ -46,6 +46,9 @@ ns {
 		te.failures_count = 0
 
 		te.queue = BlockingList()
+		# New field addition (when growing fields array) of te.threads races with threads that read te.
+		# They can potentially read the old fields array, and a write to it is lost.
+		te.threads = null
 		te.threads = threads.map(F(i) {
 			Thread("${te.Type().name}-${hash(te)}-thread-${i}", _executor_thread, [te, i])
 		}).Threads()
