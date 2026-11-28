@@ -5,6 +5,8 @@
 * Fix memory corruption in `push()` after `arr[range] = other_arr`
 * Fix arguments matching when a switch is not followed by its value
 * Fix call arguments without a separator between them parsing as separate arguments (`f(1"x")`)
+* Fix `Hash(Box)` (and therefore `Str(Box)` and `inspect(Box)`)
+* `inspect(List)` shows its items
 
 ## 2026-11-28 Version 0.3.0
 

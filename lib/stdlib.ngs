@@ -4517,6 +4517,12 @@ section "Box" {
 	doc %EX - ret.val # Has the value
 	F init(b:FullBox, val) b.val = val
 
+	doc Fields of the FullBox
+	doc %RET - Hash
+	F Hash(fb:FullBox) {"val": fb.val}
+
+	TEST Str(Box({"k": 1, "v": 2})).assert("<FullBox val={k=1, v=2}>", "Str() of a FullBox shows its value"); true
+
 	doc Always true
 	F Bool(fb:FullBox) true
 

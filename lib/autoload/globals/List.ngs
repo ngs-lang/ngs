@@ -39,6 +39,14 @@ type List(Eachable1)
 	doc %RET - Str with length, head and tail items of the List
 	F Str(l:List) "<${l.Type().name} ${l.hash()} length:${l.len()} head=${l.head} tail=${l.tail}>"
 
+	doc Inspect List
+	doc %RET - Arr of Str
+	F inspect(path:Arr, l:List) {
+		["${_inspect_path_to_str(path)} - ${l.Type().name} of size ${l.len()}"] + l.map_idx_val({
+			inspect(path + [A], B)
+		}).flatten()
+	}
+
 doc Exception to be thrown when trying to obtain an item from an empty List
 type EmptyListFail(Error)
 
@@ -130,4 +138,5 @@ TEST l=List([1,2,3]); l.push(4); x=l.shift(); x == 1 and Arr(l) == [2, 3, 4]
 TEST l=List([1,2,3]); l.unshift(0); x=l.pop(); x == 3 and Arr(l) == [0, 1, 2]
 TEST { List().pop() }.assert(EmptyListFail)
 TEST { List().shift() }.assert(EmptyListFail)
+TEST inspect(List([{"k": 1, "v": 2}])).join("\n").assert(Ifx("<Int 2>"), "inspect() of a List shows its items"); true
 TEST List().each({ assert(false) }) == List()
