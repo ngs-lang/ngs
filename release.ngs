@@ -55,6 +55,7 @@ ns {
 		dry_run returns
 		$(aws s3 ls s3://01.ngs-lang.org/doc/)
 		$(git push --dry-run origin dev)
+		$(gh auth status)
 	}
 
 	doc %RET - the version to release
@@ -107,6 +108,13 @@ ns {
 		File('snap/snapcraft.yaml').replace(/(?<=version: ')[0-9.]+(?=')/, new_version)
 		File('CHANGELOG.md').lines(["## (UNRELEASED) Version ${new_version}", ''] + File('CHANGELOG.md').lines())
 		set_badge_branch('dev')
+	}
+
+	doc %RET - the top section of CHANGELOG.md, without its heading and the empty lines around it
+	F release_notes() {
+		changelog = File('CHANGELOG.md').lines()
+		end = changelog.index(Pfx('## '), start=1)
+		changelog[1..end].join('\n').trim()
 	}
 
 	doc Allowlist check of HEAD's diff
@@ -171,6 +179,7 @@ ns {
 		$(git commit -am "Release ${version}")
 		check_diff()
 		release_commit = `line: git rev-parse HEAD`
+		notes = release_notes().assert('Empty CHANGELOG.md section')
 		unless_dry_run("push to the temporary branch", {
 			$(git push origin "HEAD:refs/heads/release-${version}")
 		})
@@ -192,6 +201,11 @@ ns {
 				$(ok: cd:'site' env "NGS_PATH=${LIB}" ../build/ngs ./update.ngs)
 			})
 		})
+		unless_dry_run("GitHub release, notes: ${notes.lines()[0]} ... ${notes.lines()[-1]}", {
+			f = TmpFile()
+			f.write(notes)
+			$(gh release create "v${version}" --title "v${version}" --notes-file $f)
+		})
 		bump_edits(version)
 		$(git commit -am 'Organizing after release')
 		check_diff()
@@ -199,7 +213,7 @@ ns {
 		if dry_run {
 			echo("Dry run OK. To release: ngs release.ngs --commit ${`line: git rev-parse origin/dev`}")
 		} else {
-			echo("Released ${version}. Next: GitHub release, gh release create v${version} --notes-file FILE, FILE = the CHANGELOG.md section of ${version}")
+			echo("Released ${version}")
 		}
 	}
 }
