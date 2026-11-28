@@ -4,6 +4,8 @@ Feel free to propose additional review phases per case.
 
 After each run, propose improvement edits to REVIEW.md and/or AGENTS.md but only if anything significant comes up.
 
+A finding resting on a claim about behavior quotes the doc lines or the code that does it (not a comment). Without them it is reported as `bds: unverified`, and nothing is changed on it.
+
 Recommended review agents: one per section, running in parallel with no shared context with the implementer. Non-exhaustive list:
 
 * Problem and solution
@@ -64,7 +66,9 @@ Recommended review agents: one per section, running in parallel with no shared c
 * Blind duck in space development
     * Correlate the code with all avaiable official documentation.
     * Any code arrived to by trial and error?
-    * Any design choice resting on an unchecked assumption about the language (e.g. "needs a rename" when `super()` exists)? Check with `ngs -pi`, `doc/`, and existing stdlib code doing the same (e.g. `meta()` wraps its native via `super()`).
+    * Any design choice resting on an unchecked assumption about the language, the OS or a library (e.g. "needs a rename" when `super()` exists)? Check with `ngs -pi`, `doc/`, existing stdlib code doing the same (e.g. `meta()` wraps its native via `super()`), and the OS's or library's docs or source.
+    * Check the change's premises, including those the brief states.
+    * A comment the change rests on or touches, stating how something behaves, is a claim. Check it against the docs or source, fix it when wrong.
 * Generated files
     * A second run of the generator gives the same output
     * Never edited by hand; reviewed apart from the hand-written diff
