@@ -62,11 +62,8 @@ ns {
 		}
 
 		F next_arg() {
-			try
-				arg = argv_iter.next()
-			catch(nn:NoNext)
-				throw ParamsMatchN().set('message', "Parameter '${param_name}' was not followed by parameter value")
-			arg
+			argv_iter returns argv_iter.next()
+			b.return(ParamsMatchN().set('message', "Parameter '${param_name}' was not followed by parameter value"))
 		}
 
 		accepting_named_arguments = true
@@ -181,4 +178,5 @@ ns {
 	TEST ArgvMatcher; (["5"] ~ F(version:AnyOf("latest", Int)) 7).args == [5]
 	TEST ArgvMatcher; (["--a-b"] ~ F(a_b:Bool=false) 7).kwargs == {"a_b": true}
 	TEST ArgvMatcher; (["--a-b", "X"] ~ F(**kw) 7).kwargs == {"a_b": "X"}
+	TEST ArgvMatcher; assert(["--name"] ~ F(name:Str) 7, ParamsMatchN, "switch without its value"); true
 }

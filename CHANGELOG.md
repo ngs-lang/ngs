@@ -3,6 +3,7 @@
 ### Fixes and improvements
 * Fix segfault in `pmap()`, `ptimes()` and `parallel()` under load
 * Fix memory corruption in `push()` after `arr[range] = other_arr`
+* Fix arguments matching when a switch is not followed by its value
 
 ## 2026-11-28 Version 0.3.0
 
