@@ -1033,7 +1033,7 @@ function-call-arguments-without-parens =
 	(
 		arg:function-call-argument { append_ast_node_child(acc, $$); }
 		(items-separator arg:function-call-argument { append_ast_node_child(acc, $$); } )*
-	)* {
+	)? {
 		$$ = acc;
 		CAPTURE_LOCATION($$);
 	}
