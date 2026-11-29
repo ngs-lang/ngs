@@ -32,11 +32,10 @@ ns {
 			s.buf += r.data
 			while true {
 				# TODO: start the search from previous position
-				# TODO: handle "\r\n"
-				p = pos(s.buf, "\n")
+				p = pos(s.buf, s.sep)
 				p == null breaks
 				line = s.buf[0..p]
-				s.buf = s.buf[(p+1)..null]
+				s.buf = s.buf[(p+s.sep.len())..null]
 				# echo("LINE $line")
 				hc.fire(events::Read(line))
 			}

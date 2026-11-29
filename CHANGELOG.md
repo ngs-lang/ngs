@@ -9,6 +9,7 @@
 * `inspect(List)` shows its items
 * `c_poll(Arr, Int)` returns null revents when `poll()` fails
 * Improve `status()`
+* Fix `IO::handlers::Splitter(sep)` ignoring `sep`
 
 ## 2026-11-28 Version 0.3.0
 
