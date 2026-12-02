@@ -9,6 +9,7 @@ set_property(CACHE BUILD_MAN PROPERTY STRINGS AUTO ON OFF)
 
 include(CheckFunctionExists)
 include(CheckIncludeFile)
+include(CheckStructHasMember)
 include(FindPkgConfig)
 include(ExternalProject)
 include(FindBacktrace)
@@ -83,6 +84,12 @@ ENDIF()
 check_include_file(sys/poll.h POLL_H)
 IF(POLL_H)
 	add_definitions(-DHAVE_POLL_H)
+ENDIF()
+
+# BSD and macOS extension, not in glibc
+check_struct_has_member(glob_t gl_matchc glob.h GLOB_T_GL_MATCHC)
+IF(GLOB_T_GL_MATCHC)
+	add_definitions(-DHAVE_GLOB_T_GL_MATCHC)
 ENDIF()
 
 

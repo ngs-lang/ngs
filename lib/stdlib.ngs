@@ -6311,10 +6311,27 @@ section "Path" {
 	doc Same as a.path > b.path
 	F '>'(a:Path, b:Path) a.path > b.path
 
-	doc Work in progress, do not use!
-	F glob(pattern:Str, start_dir='.') {
-		throw NotImplemented("glob() is not implemented yet")
+	doc Represents a failure in glob() call.
+	type GlobFail(CError)
+
+	doc Find paths matching a pattern. Wrapper around GLOB(3). Throws GlobFail when the scan is aborted or runs out of memory.
+	doc flags - C_GLOB_* flags, combined with bor()
+	doc errfunc - Called with (epath:Str, errno:Int) for each directory that can not be opened or read. A truthy result aborts the scan.
+	doc subtype - Select type of returned items: true for Path sub-type, false for Path type. Throws StatFail with C_GLOB_NOCHECK when nothing matches.
+	doc %RET - Arr of Path or its subtype
+	doc %EX - glob('lib/*.{ngs,txt}', C_GLOB_BRACE)  # [<Path path=lib/cli.ngs>, ...]
+	F glob(pattern:Str, flags:Int=0, errfunc:Fun=null, subtype=false) {
+		c_glob(pattern, flags, errfunc).apply(F(status, pglob) {
+			status not in [0, C_GLOB_NOMATCH] throws GlobFail("Failed to glob()").set(pattern=pattern, status=status)
+			pglob.gl_pathv.map(Path(X, subtype=subtype))
+		})
 	}
+
+	doc Find paths matching a pattern. Same as glob(pattern.path, *args, **kwargs)
+	F glob(pattern:Path, *args, **kwargs) glob(pattern.path, *args, **kwargs)
+
+	TEST glob("/nonexistent-ngs-test-dir/*") == []
+	TEST c_glob("/nonexistent-ngs-test-dir/*", C_GLOB_NOCHECK, null)[1] =~ {"gl_pathv": ["/nonexistent-ngs-test-dir/*"]}
 
 	doc Convert to string, appropriate for using as argument to external process.
 	doc %AUTO - $(mycommand $mypath) # mypath is Path

@@ -44,6 +44,7 @@
 
 // DIR
 #include <dirent.h>
+#include <glob.h>
 
 #include <errno.h>
 
@@ -2091,6 +2092,93 @@ METHOD_RESULT native_c_closedir EXT_METHOD_PARAMS {
 	METHOD_RETURN(MAKE_INT(ret));
 }
 
+typedef struct {
+	VM *vm;
+	CTX *ctx;
+	VALUE errfunc;
+	METHOD_RESULT mr;
+	VALUE exception;
+} GLOB_ERRFUNC_INFO;
+
+// glob(3) errfunc has no user data parameter
+static _Thread_local GLOB_ERRFUNC_INFO *glob_errfunc_info;
+
+static int glob_errfunc(const char *epath, int eerrno) {
+	GLOB_ERRFUNC_INFO *info = glob_errfunc_info;
+	VALUE args[2] = {make_string(epath), MAKE_INT(eerrno)};
+	VALUE errfunc_result;
+	VALUE errfunc_bool;
+	int abort_scan = 1;
+	info->mr = vm_call(info->vm, info->ctx, &errfunc_result, info->errfunc, 2, args);
+	if(info->mr == METHOD_ARGS_MISMATCH) {
+		VALUE exc;
+		exc = make_normal_type_instance(info->vm->ArgsMismatch);
+		SET_NORMAL_TYPE_INSTANCE_FIELD(exc, "message", make_string("Arguments did not match"));
+		SET_NORMAL_TYPE_INSTANCE_FIELD(exc, "callable", info->errfunc);
+		SET_NORMAL_TYPE_INSTANCE_FIELD(exc, "args", make_array_with_values(2, args));
+		SET_NORMAL_TYPE_INSTANCE_FIELD(exc, "backtrace", make_backtrace(info->vm, info->ctx));
+		info->exception = exc;
+		info->mr = METHOD_EXCEPTION;
+	} else if(info->mr != METHOD_OK) {
+		info->exception = errfunc_result;
+	} else {
+		info->mr = vm_call(info->vm, info->ctx, &errfunc_bool, info->vm->Bool, 1, &errfunc_result);
+		if(info->mr != METHOD_OK) {
+			info->exception = errfunc_bool;
+		} else {
+			abort_scan = IS_TRUE(errfunc_bool);
+		}
+	}
+	// glob(3) sets errno on failure, keep the directory's error, not what the NGS code left
+	errno = eerrno;
+	return abort_scan;
+}
+
+METHOD_RESULT native_c_glob EXT_METHOD_PARAMS {
+	glob_t g;
+	GLOB_ERRFUNC_INFO info = {.vm = vm, .ctx = ctx, .errfunc = argv[2], .mr = METHOD_OK};
+	GLOB_ERRFUNC_INFO *saved_info = glob_errfunc_info;
+	int flags = GET_INT(argv[1]);
+	int status;
+	int glob_errno;
+	size_t i;
+	VALUE paths;
+	VALUE pglob;
+	VALUE ret;
+#ifdef GLOB_ALTDIRFUNC
+	// Non-POSIX, not supported. Cleared: glob(3) would call the NULL gl_opendir etc.
+	flags &= ~GLOB_ALTDIRFUNC;
+#endif
+	memset(&g, 0, sizeof(g));
+	glob_errfunc_info = &info;
+	status = glob(obj_to_cstring(argv[0]), flags, IS_NULL(argv[2]) ? NULL : glob_errfunc, &g);
+	glob_errno = errno;
+	glob_errfunc_info = saved_info;
+	paths = make_array(g.gl_pathc);
+	for(i = 0; i < g.gl_pathc; i++) {
+		ARRAY_ITEMS(paths)[i] = make_string(g.gl_pathv[i]);
+	}
+	pglob = make_hash(8);
+#ifdef HAVE_GLOB_T_GL_MATCHC
+	set_hash_key(pglob, make_string("gl_matchc"), MAKE_INT(g.gl_matchc));
+#endif
+	set_hash_key(pglob, make_string("gl_offs"), MAKE_INT(g.gl_offs));
+	set_hash_key(pglob, make_string("gl_flags"), MAKE_INT(g.gl_flags));
+	set_hash_key(pglob, make_string("gl_pathv"), paths);
+	globfree(&g);
+	if(info.mr == METHOD_EXCEPTION) {
+		*result = info.exception;
+		return METHOD_EXCEPTION;
+	}
+	assert(info.mr == METHOD_OK);
+	ret = make_array(2);
+	ARRAY_ITEMS(ret)[0] = MAKE_INT(status);
+	ARRAY_ITEMS(ret)[1] = pglob;
+	errno = glob_errno;
+	METHOD_RETURN(ret);
+}
+
+
 METHOD_RESULT native_c_chdir METHOD_PARAMS {
 	int ret = chdir(obj_to_cstring(argv[0]));
 	METHOD_RETURN(MAKE_INT(ret));
@@ -3383,6 +3471,10 @@ void vm_init(VM *vm, int argc, char **argv) {
 	_doc(vm, "", "Call READDIR(3)");
 	register_global_func(vm, 1, "c_closedir",&native_c_closedir,        1,"dirp",     vm->C_DIR);
 	_doc(vm, "", "Call CLOSEDIR(3)");
+	register_global_func(vm, 1, "c_glob",    &native_c_glob,            3,"pattern",  vm->Str, "flags", vm->Int, "errfunc", vm->Any);
+	_doc(vm, "", "Call GLOB(3)");
+	_doc(vm, "errfunc", "Null or called with (epath:Str, errno:Int) for each directory that can not be opened or read. A truthy result aborts the scan.");
+	_doc(vm, "%RET", "Arr: [status:Int, pglob:Hash] - pglob has the glob_t fields gl_offs, gl_flags, gl_pathv (Arr of Str) and, where the platform has it, gl_matchc");
 	register_global_func(vm, 0, "c_chdir",   &native_c_chdir,           1,"dir",      vm->Str);
 	_doc(vm, "", "Call CHDIR(2)");
 
@@ -3968,6 +4060,34 @@ void vm_init(VM *vm, int argc, char **argv) {
 	E(S_ISUID); E(S_ISGID); E(S_ISVTX); E(S_IRWXU); E(S_IRUSR); E(S_IWUSR); E(S_IXUSR); E(S_IRWXG); E(S_IRGRP); E(S_IWGRP);
 	E(S_IXGRP); E(S_IRWXO); E(S_IROTH); E(S_IWOTH); E(S_IXOTH);
 
+
+	// --- man 3 glob ---
+	E(GLOB_ERR); E(GLOB_MARK); E(GLOB_NOCHECK); E(GLOB_NOESCAPE); E(GLOB_NOSORT);
+	E(GLOB_ABORTED); E(GLOB_NOMATCH); E(GLOB_NOSPACE);
+#ifdef GLOB_BRACE
+	E(GLOB_BRACE);
+#endif
+#ifdef GLOB_NOMAGIC
+	E(GLOB_NOMAGIC);
+#endif
+#ifdef GLOB_MAGCHAR
+	E(GLOB_MAGCHAR);
+#endif
+#ifdef GLOB_TILDE
+	E(GLOB_TILDE);
+#endif
+#ifdef GLOB_TILDE_CHECK
+	E(GLOB_TILDE_CHECK);
+#endif
+#ifdef GLOB_LIMIT
+	E(GLOB_LIMIT);
+#endif
+#ifdef GLOB_ONLYDIR
+	E(GLOB_ONLYDIR);
+#endif
+#ifdef GLOB_PERIOD
+	E(GLOB_PERIOD);
+#endif
 
 	// --- man 2 waitpid ---
 	E(WNOHANG);
