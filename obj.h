@@ -4,6 +4,9 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <dirent.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <fts.h>
 #include <ffi.h>
 #include <pcre2.h>
 #include <math.h>
@@ -195,6 +198,20 @@ typedef struct {
 
 typedef struct {
 	OBJECT base;
+	FTS *fts;
+	int_fast8_t is_open;
+	// The C_FTSENT c_fts_read() returned last, or null. Only it is safe to access (man 3 fts).
+	VALUE last_entry;
+} FTS_OBJECT;
+
+typedef struct {
+	OBJECT base;
+	VALUE ftsp;
+	FTSENT *ent;
+} FTSENT_OBJECT;
+
+typedef struct {
+	OBJECT base;
 	struct sockaddr val;
 } SOCKADDR_OBJECT;
 
@@ -299,6 +316,8 @@ typedef enum {
 	T_SOCKADDR      = (22 << T_OBJ_TYPE_SHIFT_BITS) + T_OBJ,
 	T_SOCKADDR_UN   = (23 << T_OBJ_TYPE_SHIFT_BITS) + T_OBJ,
 	T_SOCKADDR_IN   = (24 << T_OBJ_TYPE_SHIFT_BITS) + T_OBJ,
+	T_FTS           = (25 << T_OBJ_TYPE_SHIFT_BITS) + T_OBJ,
+	T_FTSENT        = (26 << T_OBJ_TYPE_SHIFT_BITS) + T_OBJ,
 
 	T_HASH          = (32 << T_OBJ_TYPE_SHIFT_BITS) + T_OBJ,
 		T_NAMESPACE     = (33 << T_OBJ_TYPE_SHIFT_BITS) + T_OBJ,
@@ -419,6 +438,11 @@ typedef enum {
 #define REGEXP_OBJECT_PATTERN(v)  (((REGEXP_OBJECT *) (v).ptr)->pattern)
 #define DIR_OBJECT_DIR(v)         (((DIR_OBJECT *) (v).ptr)->dir)
 #define DIR_OBJECT_IS_OPEN(v)     (((DIR_OBJECT *) (v).ptr)->is_open)
+#define FTS_OBJECT_FTS(v)         (((FTS_OBJECT *) (v).ptr)->fts)
+#define FTS_OBJECT_IS_OPEN(v)     (((FTS_OBJECT *) (v).ptr)->is_open)
+#define FTS_OBJECT_LAST_ENTRY(v)  (((FTS_OBJECT *) (v).ptr)->last_entry)
+#define FTSENT_OBJECT_FTSP(v)     (((FTSENT_OBJECT *) (v).ptr)->ftsp)
+#define FTSENT_OBJECT_ENT(v)      (((FTSENT_OBJECT *) (v).ptr)->ent)
 #define MULTIMETHOD_METHODS(v)    (((MULTIMETHOD_OBJECT *) (v).ptr)->methods)
 #define MULTIMETHOD_LEN(v)        (OBJ_LEN(MULTIMETHOD_METHODS(v)))
 #define MULTIMETHOD_ITEMS(v)      (ARRAY_ITEMS(MULTIMETHOD_METHODS(v)))
@@ -477,6 +501,8 @@ VALUE make_ffi_type(ffi_type *t);
 VALUE make_ffi_cif();
 VALUE make_regexp(pcre2_code *re, VALUE pattern);
 VALUE make_DIR();
+VALUE make_FTS(FTS *fts);
+VALUE make_FTSENT(VALUE ftsp, FTSENT *ent);
 VALUE make_sockaddr();
 VALUE make_sockaddr_un();
 VALUE make_sockaddr_in();

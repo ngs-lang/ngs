@@ -1233,6 +1233,29 @@ VALUE make_DIR() {
 	return v;
 }
 
+VALUE make_FTS(FTS *fts) {
+	VALUE v;
+	FTS_OBJECT *fts_obj;
+	fts_obj = NGS_MALLOC(sizeof(*fts_obj));
+	fts_obj->fts = fts;
+	fts_obj->is_open = 1;
+	fts_obj->last_entry = MAKE_NULL;
+	fts_obj->base.type.num = T_FTS;
+	SET_OBJ(v, fts_obj);
+	return v;
+}
+
+VALUE make_FTSENT(VALUE ftsp, FTSENT *ent) {
+	VALUE v;
+	FTSENT_OBJECT *ent_obj;
+	ent_obj = NGS_MALLOC(sizeof(*ent_obj));
+	ent_obj->ftsp = ftsp;
+	ent_obj->ent = ent;
+	ent_obj->base.type.num = T_FTSENT;
+	SET_OBJ(v, ent_obj);
+	return v;
+}
+
 VALUE make_sockaddr() {
 	VALUE v;
 	SOCKADDR_OBJECT *sa;

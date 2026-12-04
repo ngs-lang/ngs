@@ -216,11 +216,37 @@ char *opcodes_names[] = {
 #define METHOD_PARAMS (VALUE *argv, VALUE *result)
 #define EXT_METHOD_PARAMS (VM *vm, CTX *ctx, VALUE *argv, VALUE *result)
 #define METHOD_RETURN(v) { *result = (v); return METHOD_OK; }
+// In a field getter: returns value if field is the given name
+#define RETURN_IF_FIELD(field, name, value) { \
+	if(!strcmp(field, name)) { \
+		METHOD_RETURN(value); \
+	} \
+}
 #define THROW_EXCEPTION(t) { *result = make_string(t); return METHOD_EXCEPTION; }
 #define THROW_EXCEPTION_INSTANCE(e) { \
 	set_normal_type_instance_field(e, make_string("backtrace"), make_backtrace(vm, ctx)); \
 	*result = e; \
 	return METHOD_EXCEPTION; \
+}
+
+// A new exception of the given type with a message and further ("field", VALUE) pairs, ended by NULL
+static VALUE make_exception(VALUE type, const char *message, ...) {
+	va_list varargs;
+	VALUE e;
+	const char *field;
+	e = make_normal_type_instance(type);
+	SET_NORMAL_TYPE_INSTANCE_FIELD(e, "message", make_string(message));
+	va_start(varargs, message);
+	while((field = va_arg(varargs, const char *))) {
+		SET_NORMAL_TYPE_INSTANCE_FIELD(e, field, va_arg(varargs, VALUE));
+	}
+	va_end(varargs);
+	return e;
+}
+// type: the name of a VM field, e.g. InvalidArgument
+#define THROW_NEW_EXCEPTION(type, ...) { \
+	VALUE new_exception = make_exception(vm->type, __VA_ARGS__, NULL); \
+	THROW_EXCEPTION_INSTANCE(new_exception); \
 }
 
 #define INT_METHOD(name, op) \
@@ -2185,10 +2211,31 @@ METHOD_RESULT native_c_chdir METHOD_PARAMS {
 }
 
 #define ELT(value) *p = MAKE_INT(value); p++;
+static VALUE make_stat(VM *vm, const struct stat *buf) {
+	VALUE v;
+	VALUE *p;
+	v = make_normal_type_instance(vm->Stat);
+	OBJ_DATA(v) = make_array(13); /* Make sure to update this number if you add more ELT()s. Also add SETUP_TYPE_FIELD(Stat, ..., ...) below */
+	p = ARRAY_ITEMS(OBJ_DATA(v));
+	ELT(buf->st_dev);
+	ELT(buf->st_ino);
+	ELT(buf->st_mode);
+	ELT(buf->st_nlink);
+	ELT(buf->st_uid);
+	ELT(buf->st_gid);
+	ELT(buf->st_rdev);
+	ELT(buf->st_size);
+	ELT(buf->st_blksize);
+	ELT(buf->st_blocks);
+	ELT(buf->st_atime);
+	ELT(buf->st_mtime);
+	ELT(buf->st_ctime);
+	return v;
+}
+#undef ELT
+
 #define MAKE_STAT_METHOD(cmd, arg_transform) \
 METHOD_RESULT native_c_ ## cmd EXT_METHOD_PARAMS { \
-	VALUE v; \
-	VALUE *p; \
 	struct stat buf; \
 	int status; \
 	(void) ctx; \
@@ -2196,29 +2243,12 @@ METHOD_RESULT native_c_ ## cmd EXT_METHOD_PARAMS { \
 	if(status != 0) { \
 		METHOD_RETURN(MAKE_NULL); \
 	} \
-	v = make_normal_type_instance(vm->Stat); \
-	OBJ_DATA(v) = make_array(13); /* Make sure to update this number if you add more ELT()s. Also add SETUP_TYPE_FIELD(Stat, ..., ...) below */ \
-	p = ARRAY_ITEMS(OBJ_DATA(v)); \
-	ELT(buf.st_dev); \
-	ELT(buf.st_ino); \
-	ELT(buf.st_mode); \
-	ELT(buf.st_nlink); \
-	ELT(buf.st_uid); \
-	ELT(buf.st_gid); \
-	ELT(buf.st_rdev); \
-	ELT(buf.st_size); \
-	ELT(buf.st_blksize); \
-	ELT(buf.st_blocks); \
-	ELT(buf.st_atime); \
-	ELT(buf.st_mtime); \
-	ELT(buf.st_ctime); \
-	METHOD_RETURN(v); \
+	METHOD_RETURN(make_stat(vm, &buf)); \
 }
 MAKE_STAT_METHOD(stat, obj_to_cstring)
 MAKE_STAT_METHOD(lstat, obj_to_cstring)
 MAKE_STAT_METHOD(fstat, GET_INT)
 #undef MAKE_STAT_METHOD
-#undef ELT
 
 METHOD_RESULT native_c_socket METHOD_PARAMS {
 	// socket(int domain, int type, int protocol)
@@ -2303,6 +2333,102 @@ METHOD_RESULT native_get_field_sockaddr_in_str EXT_METHOD_PARAMS {
 	}
 	THROW_EXCEPTION_INSTANCE(make_field_not_found(vm, argv[0], argv[1], sizeof(fields) / sizeof(fields[0]), fields));
 }
+
+METHOD_RESULT native_c_fts_open EXT_METHOD_PARAMS {
+	size_t i;
+	int options;
+	FTS *fts;
+	// man 3 fts: "[EINVAL] The options were invalid, or the list was empty". macOS fts_open() accepts an empty list,
+	// then fts_read() and fts_close() crash.
+	if(!OBJ_LEN(argv[0])) {
+		errno = EINVAL;
+		METHOD_RETURN(MAKE_NULL);
+	}
+	for(i = 0; i < OBJ_LEN(argv[0]); i++) {
+		if(!IS_STRING(ARRAY_ITEMS(argv[0])[i])) {
+			THROW_NEW_EXCEPTION(InvalidArgument, "c_fts_open() path_argv must contain only strings", "path_argv", argv[0], "given", ARRAY_ITEMS(argv[0])[i]);
+		}
+	}
+	// Without FTS_NOCHDIR, fts(3) changes the current directory, which is per process
+	options = GET_INT(argv[1]) | FTS_NOCHDIR;
+	fts = fts_open(obj_to_cstring_array(argv[0]), options, NULL);
+	if(!fts) {
+		METHOD_RETURN(MAKE_NULL);
+	}
+	METHOD_RETURN(make_FTS(fts));
+}
+
+// man 3 fts: "fts_path and fts_accpath fields are guaranteed to be NUL-terminated only for the file most recently returned
+// by fts_read()". fts_read() and fts_close() free entries (FreeBSD fts.c). c_fts_close() sets last_entry to null.
+#define THROW_IF_NOT_LAST_FTS_ENTRY(ftsp, f) { \
+	if(FTS_OBJECT_LAST_ENTRY(ftsp).ptr != (f).ptr) { \
+		THROW_NEW_EXCEPTION(InvalidArgument, "f is not the entry c_fts_read() returned last from ftsp, or ftsp is closed", "ftsp", ftsp, "f", f); \
+	} \
+}
+
+METHOD_RESULT native_c_fts_read EXT_METHOD_PARAMS {
+	FTSENT *ent;
+	if(!FTS_OBJECT_IS_OPEN(argv[0])) {
+		THROW_NEW_EXCEPTION(InvalidArgument, "Tried to c_fts_read() on closed C_FTS", "ftsp", argv[0]);
+	}
+	ent = fts_read(FTS_OBJECT_FTS(argv[0]));
+	FTS_OBJECT_LAST_ENTRY(argv[0]) = ent ? make_FTSENT(argv[0], ent) : MAKE_NULL;
+	METHOD_RETURN(FTS_OBJECT_LAST_ENTRY(argv[0]));
+}
+
+METHOD_RESULT native_c_fts_set EXT_METHOD_PARAMS {
+	THROW_IF_NOT_LAST_FTS_ENTRY(argv[0], argv[1]);
+	METHOD_RETURN(MAKE_INT(fts_set(FTS_OBJECT_FTS(argv[0]), FTSENT_OBJECT_ENT(argv[1]), GET_INT(argv[2]))));
+}
+
+METHOD_RESULT native_c_fts_close EXT_METHOD_PARAMS {
+	int ret;
+	if(!FTS_OBJECT_IS_OPEN(argv[0])) {
+		THROW_NEW_EXCEPTION(InvalidArgument, "Tried to c_fts_close() on closed C_FTS", "ftsp", argv[0]);
+	}
+	ret = fts_close(FTS_OBJECT_FTS(argv[0]));
+	// Closed even if fts_close() failed: its entries must not be accessed anymore
+	FTS_OBJECT_IS_OPEN(argv[0]) = 0;
+	FTS_OBJECT_LAST_ENTRY(argv[0]) = MAKE_NULL;
+	METHOD_RETURN(MAKE_INT(ret));
+}
+
+METHOD_RESULT native_get_field_ftsent_str EXT_METHOD_PARAMS {
+	static const char *const fields[] = {"fts_info", "fts_accpath", "fts_path", "fts_name", "fts_level", "fts_errno", "fts_number", "fts_statp"};
+	FTSENT *ent;
+	char *field;
+	THROW_IF_NOT_LAST_FTS_ENTRY(FTSENT_OBJECT_FTSP(argv[0]), argv[0]);
+	ent = FTSENT_OBJECT_ENT(argv[0]);
+	field = obj_to_cstring(argv[1]);
+	RETURN_IF_FIELD(field, "fts_info", MAKE_INT(ent->fts_info));
+	RETURN_IF_FIELD(field, "fts_accpath", make_string(ent->fts_accpath));
+	RETURN_IF_FIELD(field, "fts_path", make_string(ent->fts_path));
+	RETURN_IF_FIELD(field, "fts_name", make_string(ent->fts_name));
+	RETURN_IF_FIELD(field, "fts_level", MAKE_INT(ent->fts_level));
+	RETURN_IF_FIELD(field, "fts_errno", MAKE_INT(ent->fts_errno));
+	RETURN_IF_FIELD(field, "fts_number", MAKE_INT(ent->fts_number));
+	if(!strcmp(field, "fts_statp")) {
+		// man 3 fts: fts_statp is undefined for FTS_NS and FTS_NSOK. With FTS_NOSTAT, fts_alloc() sets no fts_statp for any entry,
+		// "if (!ISSET(FTS_NOSTAT))" (FreeBSD and glibc fts.c), also directories, although macOS man 3 fts says they stay populated.
+		// libc's fts_options, not ours: FTS_NOSTAT_TYPE sets FTS_NOSTAT there (FreeBSD fts.c __fts_open()).
+		if(ent->fts_info == FTS_NS || ent->fts_info == FTS_NSOK || (FTS_OBJECT_FTS(FTSENT_OBJECT_FTSP(argv[0]))->fts_options & FTS_NOSTAT)) {
+			METHOD_RETURN(MAKE_NULL);
+		}
+		METHOD_RETURN(make_stat(vm, ent->fts_statp));
+	}
+	THROW_EXCEPTION_INSTANCE(make_field_not_found(vm, argv[0], argv[1], sizeof(fields) / sizeof(fields[0]), fields));
+}
+
+METHOD_RESULT native_set_field_ftsent_str_int EXT_METHOD_PARAMS {
+	static const char *const fields[] = {"fts_number"};
+	THROW_IF_NOT_LAST_FTS_ENTRY(FTSENT_OBJECT_FTSP(argv[0]), argv[0]);
+	if(!strcmp(obj_to_cstring(argv[1]), "fts_number")) {
+		FTSENT_OBJECT_ENT(argv[0])->fts_number = GET_INT(argv[2]);
+		METHOD_RETURN(argv[2]);
+	}
+	THROW_EXCEPTION_INSTANCE(make_field_not_found(vm, argv[0], argv[1], sizeof(fields) / sizeof(fields[0]), fields));
+}
+
 METHOD_RESULT native_c_bind_Int_sockaddr_un METHOD_PARAMS {
 	int ret = bind(GET_INT(argv[0]), (struct sockaddr *) &GET_SOCKADDR_UN(argv[1]), sizeof(GET_SOCKADDR_UN(argv[1])));
 	METHOD_RETURN(MAKE_INT(ret));
@@ -2779,6 +2905,12 @@ void vm_init(VM *vm, int argc, char **argv) {
 
 	MK_BUILTIN_TYPE_DOC(C_DIR, T_DIR, "C language DIR type for low level directory operations. Please do not use directly unless you are extending stdlib.");
 	vm->type_by_t_obj_type_id[T_DIR >> T_OBJ_TYPE_SHIFT_BITS] = &vm->C_DIR;
+
+	MK_BUILTIN_TYPE_DOC(C_FTS, T_FTS, "C language FTS type for low level file hierarchy traversal. Please do not use directly unless you are extending stdlib.");
+	vm->type_by_t_obj_type_id[T_FTS >> T_OBJ_TYPE_SHIFT_BITS] = &vm->C_FTS;
+
+	MK_BUILTIN_TYPE_DOC(C_FTSENT, T_FTSENT, "C language FTSENT type, a file returned by c_fts_read(). Usable only while it is the last one c_fts_read() returned from an open C_FTS. Please do not use directly unless you are extending stdlib.");
+	vm->type_by_t_obj_type_id[T_FTSENT >> T_OBJ_TYPE_SHIFT_BITS] = &vm->C_FTSENT;
 
 	MK_BUILTIN_TYPE(LLHashEntry, T_LL_HASH_ENTRY);
 	vm->type_by_t_obj_type_id[T_LL_HASH_ENTRY >> T_OBJ_TYPE_SHIFT_BITS] = &vm->LLHashEntry;
@@ -3364,6 +3496,19 @@ void vm_init(VM *vm, int argc, char **argv) {
 	_doc(vm, "%RET", "Int for \"sin_family\" and \"sin_port\" (host byte order), Str for \"sin_addr\" (dotted-decimal)");
 	_doc(vm, "%EX", "c_sockaddr_in(\"127.0.0.1\", 8080).sin_port  # 8080");
 
+	register_global_func(vm, 1, ".", &native_get_field_ftsent_str, 2, "f", vm->C_FTSENT, "field", vm->Str);
+	_doc(vm, "", "Get C_FTSENT field. Throws FieldNotFound or InvalidArgument.");
+	_doc(vm, "field", "One of: \"fts_info\", \"fts_accpath\", \"fts_path\", \"fts_name\", \"fts_level\", \"fts_errno\", \"fts_number\", \"fts_statp\"");
+	_doc(vm, "%AUTO", "f.field");
+	_doc(vm, "%RET", "Str for \"fts_accpath\", \"fts_path\" and \"fts_name\". For \"fts_statp\": Stat, or null when fts_info is C_FTS_NS or C_FTS_NSOK or C_FTS_NOSTAT is in effect. Int for the rest.");
+	_doc(vm, "%EX", "c_fts_read(c_fts_open([\"/tmp\"], C_FTS_PHYSICAL, null)).fts_name  # \"tmp\"");
+
+	register_global_func(vm, 1, ".=", &native_set_field_ftsent_str_int, 3, "f", vm->C_FTSENT, "field", vm->Str, "v", vm->Int);
+	_doc(vm, "", "Set C_FTSENT field. Throws FieldNotFound or InvalidArgument.");
+	_doc(vm, "field", "\"fts_number\"");
+	_doc(vm, "%AUTO", "f.field = v");
+	_doc(vm, "%RET", "v");
+
 	// BasicType
 	register_global_func(vm, 1, ".",        &native_get_field_bt_str,       2, "obj", vm->BasicType,          "field", vm->Str);
 	_doc(vm, "", "Get BasicType (Int, Arr, Hash, ...) field. Throws FieldNotFound.");
@@ -3475,6 +3620,19 @@ void vm_init(VM *vm, int argc, char **argv) {
 	_doc(vm, "", "Call GLOB(3)");
 	_doc(vm, "errfunc", "Null or called with (epath:Str, errno:Int) for each directory that can not be opened or read. A truthy result aborts the scan.");
 	_doc(vm, "%RET", "Arr: [status:Int, pglob:Hash] - pglob has the glob_t fields gl_offs, gl_flags, gl_pathv (Arr of Str) and, where the platform has it, gl_matchc");
+	register_global_func(vm, 1, "c_fts_open", &native_c_fts_open,       3,"path_argv", vm->Arr, "options", vm->Int, "compar", vm->Null);
+	_doc(vm, "", "Call FTS_OPEN(3). FTS_NOCHDIR is always added: the current directory is per process.");
+	_doc(vm, "path_argv", "Arr of Str");
+	_doc(vm, "%RET", "C_FTS, or null on error (c_errno() set)");
+	register_global_func(vm, 1, "c_fts_read", &native_c_fts_read,       1,"ftsp",     vm->C_FTS);
+	_doc(vm, "", "Call FTS_READ(3)");
+	_doc(vm, "%RET", "C_FTSENT, or null at the end (c_errno() 0) or on error (c_errno() set)");
+	register_global_func(vm, 1, "c_fts_set", &native_c_fts_set,         3,"ftsp",     vm->C_FTS, "f", vm->C_FTSENT, "instr", vm->Int);
+	_doc(vm, "", "Call FTS_SET(3)");
+	_doc(vm, "%RET", "Int: 0 on success");
+	register_global_func(vm, 1, "c_fts_close", &native_c_fts_close,     1,"ftsp",     vm->C_FTS);
+	_doc(vm, "", "Call FTS_CLOSE(3)");
+	_doc(vm, "%RET", "Int: 0 on success");
 	register_global_func(vm, 0, "c_chdir",   &native_c_chdir,           1,"dir",      vm->Str);
 	_doc(vm, "", "Call CHDIR(2)");
 
@@ -4060,6 +4218,18 @@ void vm_init(VM *vm, int argc, char **argv) {
 	E(S_ISUID); E(S_ISGID); E(S_ISVTX); E(S_IRWXU); E(S_IRUSR); E(S_IWUSR); E(S_IXUSR); E(S_IRWXG); E(S_IRGRP); E(S_IWGRP);
 	E(S_IXGRP); E(S_IRWXO); E(S_IROTH); E(S_IWOTH); E(S_IXOTH);
 
+
+	// --- man 3 fts ---
+	E(FTS_COMFOLLOW); E(FTS_LOGICAL); E(FTS_NOCHDIR); E(FTS_NOSTAT); E(FTS_PHYSICAL); E(FTS_SEEDOT); E(FTS_XDEV);
+	E(FTS_D); E(FTS_DC); E(FTS_DEFAULT); E(FTS_DNR); E(FTS_DOT); E(FTS_DP); E(FTS_ERR); E(FTS_F); E(FTS_NS); E(FTS_NSOK);
+	E(FTS_SL); E(FTS_SLNONE); E(FTS_W); E(FTS_WHITEOUT);
+#ifdef FTS_COMFOLLOWDIR
+	E(FTS_COMFOLLOWDIR);
+#endif
+#ifdef FTS_NOSTAT_TYPE
+	E(FTS_NOSTAT_TYPE);
+#endif
+	E(FTS_AGAIN); E(FTS_FOLLOW); E(FTS_NOINSTR); E(FTS_SKIP);
 
 	// --- man 3 glob ---
 	E(GLOB_ERR); E(GLOB_MARK); E(GLOB_NOCHECK); E(GLOB_NOESCAPE); E(GLOB_NOSORT);

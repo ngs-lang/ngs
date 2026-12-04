@@ -6333,6 +6333,30 @@ section "Path" {
 	TEST glob("/nonexistent-ngs-test-dir/*") == []
 	TEST c_glob("/nonexistent-ngs-test-dir/*", C_GLOB_NOCHECK, null)[1] =~ {"gl_pathv": ["/nonexistent-ngs-test-dir/*"]}
 
+	doc c_fts_open() with a compar function. Throws NotImplemented.
+	F c_fts_open(path_argv:Arr, options:Int, compar:Fun) throw NotImplemented("c_fts_open() with compar is not implemented")
+
+	doc Same as c_fts_open(path_argv, options, null)
+	F c_fts_open(path_argv:Arr, options:Int) c_fts_open(path_argv, options, null)
+
+	doc Convert C_FTSENT to Bool (true)
+	doc %RET - true
+	F Bool(f:C_FTSENT) true
+
+	TEST d=TmpDir(); $(mkdir "${d}/sub"); $(touch "${d}/sub/f"); f=c_fts_open([d.path], C_FTS_PHYSICAL); infos=[]; while e=c_fts_read(f) infos.push(e.fts_info); infos =~ [C_FTS_D, C_FTS_D, C_FTS_F, C_FTS_DP, C_FTS_DP]
+	TEST d=TmpDir(); $(mkdir "${d}/sub"); $(touch "${d}/sub/f"); f=c_fts_open([d.path], C_FTS_PHYSICAL); names=[]; while e=c_fts_read(f) { names.push(e.fts_name); if e.fts_name == "sub" c_fts_set(f, e, C_FTS_SKIP) }; "f" not in names
+	TEST d=TmpDir().path; e=c_fts_read(c_fts_open(["${d}/nx"], C_FTS_PHYSICAL)); [e.fts_info, e.fts_errno, e.fts_statp, e.fts_path, e.fts_accpath, e.fts_name, e.fts_level] =~ [C_FTS_NS, C_ENOENT, null, "${d}/nx", "${d}/nx", "nx", 0]
+	TEST f=c_fts_open([TmpDir().path], C_FTS_PHYSICAL.bor(C_FTS_NOSTAT)); c_fts_read(f).fts_statp =~ null
+	TEST "C_FTS_NOSTAT_TYPE" not in globals() or c_fts_read(c_fts_open([TmpDir().path], C_FTS_PHYSICAL.bor(C_FTS_NOSTAT_TYPE))).fts_statp =~ null
+	TEST [c_fts_open([], C_FTS_PHYSICAL), c_errno()] =~ [null, C_EINVAL]
+	TEST { c_fts_open([1], C_FTS_PHYSICAL) }.assert(InvalidArgument)
+	TEST d=TmpDir(); $(touch "${d}/f"); f=c_fts_open([d.path], C_FTS_PHYSICAL); e=c_fts_read(f); c_fts_read(f); { e.fts_path }.assert(InvalidArgument)
+	TEST f=c_fts_open([TmpDir().path], C_FTS_PHYSICAL); e=c_fts_read(f); c_fts_close(f); { e.fts_path }.assert(InvalidArgument)
+	TEST d=TmpDir(); $(touch "${d}/f"); f=c_fts_open([d.path], C_FTS_PHYSICAL); e=c_fts_read(f); c_fts_read(f); { c_fts_set(f, e, C_FTS_SKIP) }.assert(InvalidArgument)
+	TEST d=TmpDir(); $(touch "${d}/f"); f=c_fts_open([d.path], C_FTS_PHYSICAL); e=c_fts_read(f); c_fts_read(f); { e.fts_number = 1 }.assert(InvalidArgument)
+	TEST f=c_fts_open([TmpDir().path], C_FTS_PHYSICAL); c_fts_close(f); { c_fts_read(f) }.assert(InvalidArgument)
+	TEST f=c_fts_open([TmpDir().path], C_FTS_PHYSICAL); c_fts_close(f); { c_fts_close(f) }.assert(InvalidArgument)
+
 	doc Convert to string, appropriate for using as argument to external process.
 	doc %AUTO - $(mycommand $mypath) # mypath is Path
 	doc %EX - conf_files = [Path("/usr/local/etc/some.conf"), Path("/etc/some.conf")].filter(Bool(X))

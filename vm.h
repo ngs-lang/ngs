@@ -182,6 +182,8 @@ struct VM {
 	VALUE c_ffi_cif;
 
 	VALUE C_DIR;
+	VALUE C_FTS;
+	VALUE C_FTSENT;
 
 	// *** Add new VALUE MyType above this line ***
 
