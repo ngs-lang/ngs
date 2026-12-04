@@ -5,6 +5,7 @@
 * Add `c_fts_open(path_argv, options)`, `c_fts_open(path_argv, options, compar)`, `c_fts_read(ftsp)`, `c_fts_set(ftsp, f, instr)`, `c_fts_close(ftsp)`, `C_FTSENT` fields and `C_FTS_*` - FTS(3)
 
 ### Fixes and improvements
+* Fix `FieldNotFound` from `.(c_sockaddr, Str)`, `.(c_sockaddr_un, Str)` and `.(c_sockaddr_in, Str)` having no `backtrace`
 * Fix segfault in `pmap()`, `ptimes()` and `parallel()` under load
 * Fix memory corruption in `push()` after `arr[range] = other_arr`
 * Fix arguments matching when a switch is not followed by its value

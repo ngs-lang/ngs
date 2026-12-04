@@ -224,8 +224,9 @@ char *opcodes_names[] = {
 }
 #define THROW_EXCEPTION(t) { *result = make_string(t); return METHOD_EXCEPTION; }
 #define THROW_EXCEPTION_INSTANCE(e) { \
-	set_normal_type_instance_field(e, make_string("backtrace"), make_backtrace(vm, ctx)); \
-	*result = e; \
+	VALUE exception_instance = (e); \
+	set_normal_type_instance_field(exception_instance, make_string("backtrace"), make_backtrace(vm, ctx)); \
+	*result = exception_instance; \
 	return METHOD_EXCEPTION; \
 }
 
@@ -244,10 +245,7 @@ static VALUE make_exception(VALUE type, const char *message, ...) {
 	return e;
 }
 // type: the name of a VM field, e.g. InvalidArgument
-#define THROW_NEW_EXCEPTION(type, ...) { \
-	VALUE new_exception = make_exception(vm->type, __VA_ARGS__, NULL); \
-	THROW_EXCEPTION_INSTANCE(new_exception); \
-}
+#define THROW_NEW_EXCEPTION(type, ...) THROW_EXCEPTION_INSTANCE(make_exception(vm->type, __VA_ARGS__, NULL))
 
 #define INT_METHOD(name, op) \
 METHOD_RESULT native_ ## name ## _int_int METHOD_PARAMS { \
