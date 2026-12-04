@@ -23,6 +23,7 @@ Recommended review agents: one per section, running in parallel with no shared c
         * One type doing several jobs is split into one subtype per job: look for fields used only by some instances (null in the others), and methods that branch on which job the instance does
         * The constructor (or the method that creates it) returns the subtype for the input
         * `if`s in methods are a code smell pointing to missing subtyping
+    * No 3+ blocks with the same structure: factor them into a macro or helper, also where the copied method repeats them
     * List design decisions and validate one by one.
     * To support human review for the sake of code quality, propose to split the changes to phases, each with own commit. Standalone logical units, each can be benefitial without the next ones. Assume reviews of phases won't be adjacent in time.
 * Alignment with the rest of the language. 
