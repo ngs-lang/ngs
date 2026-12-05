@@ -35,6 +35,7 @@ Recommended review agents: one per section, running in parallel with no shared c
     * Use validate() for argument validation.
     * Use assert() for invariants.
     * Behave like other similar types and methods
+        * A forwarding overload forwards `**kwargs` too (`F f(x:Path, *args, **kwargs) f(x.path, *args, **kwargs)`), except to a native method (it rejects any `**`)
     * When adding a method, consider whether it makes sense to add implementation for other types so that users won't have to guess which are implemented
     * Use verbs NGS already has instead of new names
     * Copy the doc and style of an existing method of the same shape, also where it differs from the Docs rules on what a `doc` says
