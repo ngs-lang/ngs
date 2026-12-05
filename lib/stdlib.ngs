@@ -6261,12 +6261,13 @@ section "Path" {
 	doc %EX - dir("tmp/v8", true).filter(Dir)   # [ ..., <Dir path=tmp/v8/tools>, <Dir path=tmp/v8/infra>, ... ]
 	F dir(dirname:Str, subtype=false, **kwargs) collector dir(dirname, collect, subtype, **(kwargs.without('subtype')))
 
-	# TODO: recurse ?
 	# TODO: filter out "." and ".." ?
 	doc List directory contents and call cb with Path() of each found item. "." and ".." are excluded.
 	doc %RET - unspecified at this time, do not count on it
 	doc %EX - 's=Stats(); dir("tmp/v8", {s.push(A.Type().name)}, true); s  # <Stats: {File=23, Dir=16}>'
-	F dir(dirname:Str, cb:Fun, subtype=false, raw=false) {
+	F dir(dirname:Str, cb:Fun, subtype=false, raw=false, recursive=false) {
+		# recursive=false is a parameter because dir(..., recursive=false) does not dispatch to a method without it
+		guard not(recursive)
 		d = c_opendir(dirname)
 		d is Null throws DirFail('Failed to list directory contents').set('dirname', dirname)
 		SKIP_DIRS = ['.', '..']
@@ -6292,6 +6293,66 @@ section "Path" {
 	TEST dir("/").path.any(AnyOf("/var", "/etc", "/bin"))
 	TEST dir("/").all({A.Type().name == 'Path'})
 	TEST dir("/", subtype=true).all({ (A is Path) and (A.Type().name != 'Path') })
+
+	doc List directory contents recursively, depth first, pre-order, and call cb with Path() of each item under dirname. "." and ".." are excluded.
+	doc A directory replaced by a symbolic link during the listing is followed, also with follow_symlinks=false.
+	doc Throws DirFail when dirname or a directory under it cannot be listed.
+	doc subtype - Select type of passed items: true for Path sub-type, false for Path type
+	doc raw - Call cb with the path relative to dirname
+	doc follow_symlinks - Descend into symbolic links to directories
+	doc %RET - unspecified at this time, do not count on it
+	doc %EX - dir("src", recursive=true).path  # ["src/a", "src/a/m.c", "src/b.c"]
+	F dir(dirname:Str, cb:Fun, subtype=false, raw=false, recursive=false, follow_symlinks=false) {
+		guard recursive
+		# Resolved, so a symbolic link root is listed as by dir().
+		# Absolute, so that chdir() in cb is safe. man 3 fts: "changing the current working directory either during or between calls to fts_read() ...
+		# may cause fts to malfunction unless the FTS_NOCHDIR flag was passed ... and all paths in path_argv were absolute"
+		root = c_realpath(dirname)
+		root is Null throws DirFail('Failed to list directory contents').set('dirname', dirname)
+		# Trailing "/", so that a root which is not a directory fails stat() with ENOTDIR and comes as C_FTS_NS.
+		# POSIX pathname resolution: a pathname "that ends with one or more trailing <slash> characters shall not be resolved successfully unless the last pathname component before the trailing <slash> characters names an existing directory"
+		root_dir = root / ''
+		# Range of fts_path after root_dir
+		after_root = root_dir.len()..null
+		LIST_FAILED = [C_FTS_DNR, C_FTS_ERR]
+		ftsp = c_fts_open([root_dir], if follow_symlinks C_FTS_LOGICAL else C_FTS_PHYSICAL)
+		ftsp is Null throws DirFail('Failed to fts_open()').set('dirname', dirname)
+		finally(
+			body = {
+				while entry = c_fts_read(ftsp) {
+					entry.fts_info == C_FTS_DP continues
+					if entry.fts_level == 0 {
+						entry.fts_info in [C_FTS_NS, *LIST_FAILED] throws DirFail(entry.fts_errno, 'Failed to list directory contents').set('dirname', dirname)
+						continue
+					}
+					rel = entry.fts_path[after_root]
+					path = dirname / rel
+					entry.fts_info in LIST_FAILED throws DirFail(entry.fts_errno, 'Failed to list directory contents').set('dirname', path)
+					if raw {
+						cb(rel)
+					} else {
+						cb(Path(path, subtype=subtype))
+					}
+				}
+				# man 3 fts: at the end, fts_read() "returns NULL and sets the external variable errno to 0. On failure, it returns NULL and sets errno to an appropriate non-zero value."
+				c_errno() != 0 throws DirFail('Failed to fts_read()').set('dirname', dirname)
+			}
+			cleanup = {
+				c_fts_close(ftsp) != 0 throws DirFail('Failed to close directory after listing').set('dirname', dirname)
+			}
+		)
+	}
+
+	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(touch "${d}/sub/f"); [false, true].map({ dir(d.path, recursive=A).path }) =~ [["${d}/sub"], ["${d}/sub", "${d}/sub/f"]]
+	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(touch "${d}/sub/f"); dir(d.path, raw=true, recursive=true) =~ ["sub", "sub/f"]
+	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(touch "${d}/sub/f"); $(ln -s sub "${d}/l"); [false, true].map({ "${d}/l/f" in dir(d.path, recursive=true, follow_symlinks=A).path }) =~ [false, true]
+	TEST d = TmpDir(); { dir("${d}/nx", recursive=true) }.assert(DirFail).errno == C_ENOENT
+	TEST t = TmpFile(); { dir(t.path, recursive=true) }.assert(DirFail).errno == C_ENOTDIR
+	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(chmod 0 "${d}/sub"); (`id -u`.trim() == '0') or ({ dir(d.path, recursive=true) }.assert(DirFail).dirname == "${d}/sub")
+	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(chmod 0 "${d}/sub"); (`id -u`.trim() == '0') or ({ dir("${d}/sub", recursive=true) }.assert(DirFail).errno == C_EACCES)
+	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(touch "${d}/sub/f"); $(ln -s sub "${d}/l"); dir("${d}/l", recursive=true).path =~ ["${d}/l/f"]
+	# sub/f cannot be stat()ed (C_FTS_NS) but is listed, as by dir()
+	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(touch "${d}/sub/f"); $(chmod 444 "${d}/sub"); r = dir(d.path, recursive=true).path; $(chmod 755 "${d}/sub"); "${d}/sub/f" in r
 
 	doc List directory contents and call cb with Path() of each found item. "." and ".." are excluded.
 	doc Same as dir(dirname.path, *args)

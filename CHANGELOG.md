@@ -3,6 +3,7 @@
 ### New features
 * Add `glob(Str)`, `glob(Path)`, `c_glob(pattern, flags, errfunc)`, `C_GLOB_*` and `GlobFail` - GLOB(3)
 * Add `c_fts_open(path_argv, options)`, `c_fts_open(path_argv, options, compar)`, `c_fts_read(ftsp)`, `c_fts_set(ftsp, f, instr)`, `c_fts_close(ftsp)`, `C_FTSENT` fields and `C_FTS_*` - FTS(3)
+* Add `recursive` and `follow_symlinks` parameters to `dir(Str, Fun)` - recursive directory listing
 
 ### Fixes and improvements
 * Fix `FieldNotFound` from `.(c_sockaddr, Str)`, `.(c_sockaddr_un, Str)` and `.(c_sockaddr_in, Str)` having no `backtrace`
