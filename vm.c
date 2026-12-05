@@ -230,6 +230,13 @@ char *opcodes_names[] = {
 	return METHOD_EXCEPTION; \
 }
 
+// errno right after the C call of the last errno-setting c_* function in this thread.
+// Every errno-setting c_* function calls SAVE_C_ERRNO() right after its C call.
+static _Thread_local int c_errno_value;
+#define SAVE_C_ERRNO() (c_errno_value = errno)
+// Saves errno and returns the Int result of a C call
+#define METHOD_RETURN_C_INT(call) { intptr_t c_ret = (call); SAVE_C_ERRNO(); METHOD_RETURN(MAKE_INT(c_ret)); }
+
 // A new exception of the given type with a message and further ("field", VALUE) pairs, ended by NULL
 static VALUE make_exception(VALUE type, const char *message, ...) {
 	va_list varargs;
@@ -448,6 +455,7 @@ METHOD_RESULT native_c_pow_real_real EXT_METHOD_PARAMS {
 	VALUE ret;
 	int status = 0;
 	NGS_REAL t = pow(GET_REAL(argv[0]), GET_REAL(argv[1]));
+	SAVE_C_ERRNO();
 	ret = make_array(2);
 
 	if(t == NGS_REAL_HUGE_VAL) {
@@ -754,14 +762,18 @@ METHOD_RESULT native_c_open_str_str METHOD_PARAMS {
 	if(!flags && !strcmp(flags_str, "a"))  { flags = O_WRONLY | O_CREAT | O_APPEND; }
 	// if(!flags && !strcmp(flags_str, "rw")) { flags = O_RDWR; }
 	SET_INT(*result, open(pathname, flags, 0666)); // Mode same as in bash
+	SAVE_C_ERRNO();
 	return METHOD_OK;
 }
 
 METHOD_RESULT native_c_realpath_str METHOD_PARAMS {
 	const char *path = obj_to_cstring(argv[0]);
 	char resolved_path[PATH_MAX + 1];
+	char *resolved;
 	resolved_path[0] = '\0';
-	if(realpath(path, resolved_path)) {
+	resolved = realpath(path, resolved_path);
+	SAVE_C_ERRNO();
+	if(resolved) {
 		*result = make_string(resolved_path);
 	} else {
 		*result = MAKE_NULL;
@@ -780,6 +792,7 @@ METHOD_RESULT native_c_read_int_int METHOD_PARAMS {
 	buf = NGS_MALLOC_ATOMIC(count);
 	assert(buf);
 	len = read(GET_INT(argv[0]), buf, count);
+	SAVE_C_ERRNO();
 
 	*result = make_array(2);
 	ARRAY_ITEMS(*result)[0] = MAKE_INT(len);
@@ -794,7 +807,7 @@ METHOD_RESULT native_c_read_int_int METHOD_PARAMS {
 
 // WRITE(2)
 // TODO: error handling support
-METHOD_RESULT native_c_write_int_str METHOD_PARAMS { METHOD_RETURN(MAKE_INT(write(GET_INT(argv[0]), OBJ_DATA_PTR(argv[1]), OBJ_LEN(argv[1])))); }
+METHOD_RESULT native_c_write_int_str METHOD_PARAMS { METHOD_RETURN_C_INT(write(GET_INT(argv[0]), OBJ_DATA_PTR(argv[1]), OBJ_LEN(argv[1]))); }
 
 METHOD_RESULT native_c_lseek_int_int_str EXT_METHOD_PARAMS {
 	off_t offset;
@@ -821,12 +834,13 @@ METHOD_RESULT native_c_lseek_int_int_str EXT_METHOD_PARAMS {
 		}
 	}
 	offset = lseek(GET_INT(argv[0]), GET_INT(argv[1]), whence);
+	SAVE_C_ERRNO();
 	METHOD_RETURN(MAKE_INT(offset));
 }
 
-METHOD_RESULT native_c_isatty METHOD_PARAMS { METHOD_RETURN(MAKE_INT(isatty(GET_INT(argv[0])))); }
+METHOD_RESULT native_c_isatty METHOD_PARAMS { METHOD_RETURN_C_INT(isatty(GET_INT(argv[0]))); }
 
-METHOD_RESULT native_c_close_int METHOD_PARAMS { METHOD_RETURN(MAKE_INT(close(GET_INT(argv[0])))); }
+METHOD_RESULT native_c_close_int METHOD_PARAMS { METHOD_RETURN_C_INT(close(GET_INT(argv[0]))); }
 
 METHOD_RESULT native_c_exit_int METHOD_PARAMS { (void)result; exit(GET_INT(argv[0])); }
 
@@ -1055,11 +1069,12 @@ METHOD_RESULT native_globals EXT_METHOD_PARAMS {
 	METHOD_RETURN(ret);
 }
 
-METHOD_RESULT native_c_time METHOD_PARAMS { (void) argv; METHOD_RETURN(MAKE_INT((long int)time(NULL))); }
+METHOD_RESULT native_c_time METHOD_PARAMS { (void) argv; METHOD_RETURN_C_INT(time(NULL)); }
 
 METHOD_RESULT native_c_gettimeofday METHOD_PARAMS {
 	struct timeval tv;
 	gettimeofday(&tv, NULL);
+	SAVE_C_ERRNO();
 	VALUE ret;
 	ret = make_array(2);
 	ARRAY_ITEMS(ret)[0] = MAKE_INT(tv.tv_sec);
@@ -1076,6 +1091,7 @@ METHOD_RESULT native_c_nanosleep METHOD_PARAMS {
 	rem.tv_sec = 0;
 	rem.tv_nsec = 0;
 	status = nanosleep(&req, &rem);
+	SAVE_C_ERRNO();
 	ret = make_array(3);
 	ARRAY_ITEMS(ret)[0] = MAKE_INT(status);
 	ARRAY_ITEMS(ret)[1] = MAKE_INT(rem.tv_sec);
@@ -1090,6 +1106,7 @@ METHOD_RESULT native_c_gmtime EXT_METHOD_PARAMS {
 		VALUE ret, *p;
 		(void) ctx;
 		gmtime_r(&arg, &t);
+		SAVE_C_ERRNO();
 		ret = make_normal_type_instance(vm->c_tm);
 		OBJ_DATA(ret) = make_array(9);
 		p = ARRAY_ITEMS(OBJ_DATA(ret));
@@ -1102,6 +1119,7 @@ METHOD_RESULT native_c_localtime EXT_METHOD_PARAMS {
 		VALUE ret, *p;
 		(void) ctx;
 		localtime_r(&arg, &t);
+		SAVE_C_ERRNO();
 		ret = make_normal_type_instance(vm->c_tm);
 		OBJ_DATA(ret) = make_array(9);
 		p = ARRAY_ITEMS(OBJ_DATA(ret));
@@ -1177,6 +1195,7 @@ METHOD_RESULT native_c_mktime METHOD_PARAMS {
 	t.tm_yday  = GET_INT(ARRAY_ITEMS(OBJ_DATA(argv[0]))[7]);
 	t.tm_isdst = GET_INT(ARRAY_ITEMS(OBJ_DATA(argv[0]))[8]);
 	time_t tt = mktime(&t);
+	SAVE_C_ERRNO();
 	METHOD_RETURN(MAKE_INT(tt));
 }
 
@@ -1269,6 +1288,7 @@ METHOD_RESULT native_c_fork METHOD_PARAMS {
 	(void) argv;
 	pid_t pid;
 	pid = fork();
+	SAVE_C_ERRNO();
 	if(pid == 0) {
 		// Child
 		NGS_NOTIFY_MALLOC_ABOUT_FORK();
@@ -1281,6 +1301,7 @@ METHOD_RESULT native_c_waitpid METHOD_PARAMS {
 	pid_t pid;
 	int status = 0;
 	pid = waitpid(GET_INT(argv[0]), &status, GET_INT(argv[1]));
+	SAVE_C_ERRNO();
 	ret = make_array(2);
 	ARRAY_ITEMS(ret)[0] = MAKE_INT(pid);
 	ARRAY_ITEMS(ret)[1] = MAKE_INT(status);
@@ -1294,6 +1315,7 @@ METHOD_RESULT native_c_waitid METHOD_PARAMS {
 	siginfo_t si;
 	memset(&si, 0, sizeof(si));
 	status = waitid(GET_INT(argv[0]), GET_INT(argv[1]), &si, GET_INT(argv[2]));
+	SAVE_C_ERRNO();
 	info = make_hash(5);
 	SI_FIELD(si_pid);
 	SI_FIELD(si_uid);
@@ -1376,6 +1398,7 @@ METHOD_RESULT native_c_pipe METHOD_PARAMS {
 	int pipefd[2];
 	(void) argv;
 	status = pipe(pipefd);
+	SAVE_C_ERRNO();
 	ret = make_array(3);
 	ARRAY_ITEMS(ret)[0] = MAKE_INT(status);
 	ARRAY_ITEMS(ret)[1] = MAKE_INT(pipefd[0]);
@@ -1384,12 +1407,12 @@ METHOD_RESULT native_c_pipe METHOD_PARAMS {
 }
 
 METHOD_RESULT native_c_dup2_int_int METHOD_PARAMS {
-	METHOD_RETURN(MAKE_INT(dup2(GET_INT(argv[0]), GET_INT(argv[1]))));
+	METHOD_RETURN_C_INT(dup2(GET_INT(argv[0]), GET_INT(argv[1])));
 }
 
 METHOD_RESULT native_c_errno METHOD_PARAMS {
 	(void) argv;
-	METHOD_RETURN(MAKE_INT(errno));
+	METHOD_RETURN(MAKE_INT(c_errno_value));
 }
 
 METHOD_RESULT native_c_strerror METHOD_PARAMS {
@@ -1402,7 +1425,7 @@ METHOD_RESULT native_c_execve METHOD_PARAMS {
 	exec_filename = obj_to_cstring(argv[0]);
 	exec_argv = obj_to_cstring_array(argv[1]);
 	exec_envp = obj_to_cstring_array(argv[2]);
-	METHOD_RETURN(MAKE_INT(execve(exec_filename, exec_argv, exec_envp)));
+	METHOD_RETURN_C_INT(execve(exec_filename, exec_argv, exec_envp));
 }
 
 METHOD_RESULT native_C_WEXITSTATUS METHOD_PARAMS {
@@ -1729,6 +1752,7 @@ METHOD_RESULT native_c_ffi_call EXT_METHOD_PARAMS {
 	rvalue = NGS_MALLOC(cif->rtype->size);
 	// o->base.val.ptr = dlsym(OBJ_DATA_PTR(argv[0]), obj_to_cstring(argv[1]));
 	ffi_call(cif, ((CSYM_OBJECT *) argv[1].ptr)->base.val.ptr, rvalue, avalue);
+	SAVE_C_ERRNO();
 	if(cif->rtype == GET_FFI_TYPE(vm->c_ffi_type_string)) {
 		if(*(const char **)rvalue) {
 			METHOD_RETURN(make_string(*(const char **)rvalue));
@@ -1743,11 +1767,11 @@ METHOD_RESULT native_c_ffi_call EXT_METHOD_PARAMS {
 // WIP - end
 
 METHOD_RESULT native_c_fcntl_int_int_int METHOD_PARAMS {
-	METHOD_RETURN(MAKE_INT(fcntl(GET_INT(argv[0]), GET_INT(argv[1]), (int) GET_INT(argv[2]))));
+	METHOD_RETURN_C_INT(fcntl(GET_INT(argv[0]), GET_INT(argv[1]), (int) GET_INT(argv[2])));
 }
 
 METHOD_RESULT native_c_access METHOD_PARAMS {
-	METHOD_RETURN(MAKE_INT(access(obj_to_cstring(argv[0]), GET_INT(argv[1]))));
+	METHOD_RETURN_C_INT(access(obj_to_cstring(argv[0]), GET_INT(argv[1])));
 }
 
 #ifdef HAVE_POLL_H
@@ -1763,6 +1787,7 @@ METHOD_RESULT native_c_poll METHOD_PARAMS {
 		fds[i].events = GET_INT(ARRAY_ITEMS(ARRAY_ITEMS(argv[0])[i])[1]);
 	}
 	int status = poll(fds, len, GET_INT(argv[1]));
+	SAVE_C_ERRNO();
 	revents = make_array(len);
 	for(i = 0; i<len; i++) {
 		ARRAY_ITEMS(revents)[i] = MAKE_INT(fds[i].revents);
@@ -2063,13 +2088,14 @@ METHOD_RESULT native_srand METHOD_PARAMS {
 }
 
 METHOD_RESULT native_c_kill METHOD_PARAMS {
-	METHOD_RETURN(MAKE_INT(kill(GET_INT(argv[0]), GET_INT(argv[1]))));
+	METHOD_RETURN_C_INT(kill(GET_INT(argv[0]), GET_INT(argv[1])));
 }
 
 // TOOD: fdopendir() on supported platforms
 METHOD_RESULT native_c_opendir METHOD_PARAMS {
 	VALUE v;
 	DIR *d = opendir(obj_to_cstring(argv[0]));
+	SAVE_C_ERRNO();
 	if(!d) {
 		METHOD_RETURN(MAKE_NULL);
 	}
@@ -2091,6 +2117,7 @@ METHOD_RESULT native_c_readdir EXT_METHOD_PARAMS {
 		THROW_EXCEPTION_INSTANCE(e);
 	}
 	e = readdir(DIR_OBJECT_DIR(argv[0]));
+	SAVE_C_ERRNO();
 	if(!e) {
 		METHOD_RETURN(MAKE_NULL);
 	}
@@ -2110,6 +2137,7 @@ METHOD_RESULT native_c_closedir EXT_METHOD_PARAMS {
 		THROW_EXCEPTION_INSTANCE(e);
 	}
 	int ret = closedir(DIR_OBJECT_DIR(argv[0]));
+	SAVE_C_ERRNO();
 	if(ret == 0) {
 		DIR_OBJECT_IS_OPEN(argv[0]) = 0;
 	}
@@ -2164,7 +2192,6 @@ METHOD_RESULT native_c_glob EXT_METHOD_PARAMS {
 	GLOB_ERRFUNC_INFO *saved_info = glob_errfunc_info;
 	int flags = GET_INT(argv[1]);
 	int status;
-	int glob_errno;
 	size_t i;
 	VALUE paths;
 	VALUE pglob;
@@ -2176,7 +2203,7 @@ METHOD_RESULT native_c_glob EXT_METHOD_PARAMS {
 	memset(&g, 0, sizeof(g));
 	glob_errfunc_info = &info;
 	status = glob(obj_to_cstring(argv[0]), flags, IS_NULL(argv[2]) ? NULL : glob_errfunc, &g);
-	glob_errno = errno;
+	SAVE_C_ERRNO();
 	glob_errfunc_info = saved_info;
 	paths = make_array(g.gl_pathc);
 	for(i = 0; i < g.gl_pathc; i++) {
@@ -2198,14 +2225,12 @@ METHOD_RESULT native_c_glob EXT_METHOD_PARAMS {
 	ret = make_array(2);
 	ARRAY_ITEMS(ret)[0] = MAKE_INT(status);
 	ARRAY_ITEMS(ret)[1] = pglob;
-	errno = glob_errno;
 	METHOD_RETURN(ret);
 }
 
 
 METHOD_RESULT native_c_chdir METHOD_PARAMS {
-	int ret = chdir(obj_to_cstring(argv[0]));
-	METHOD_RETURN(MAKE_INT(ret));
+	METHOD_RETURN_C_INT(chdir(obj_to_cstring(argv[0])));
 }
 
 #define ELT(value) *p = MAKE_INT(value); p++;
@@ -2238,6 +2263,7 @@ METHOD_RESULT native_c_ ## cmd EXT_METHOD_PARAMS { \
 	int status; \
 	(void) ctx; \
 	status = cmd(arg_transform(argv[0]), &buf); \
+	SAVE_C_ERRNO(); \
 	if(status != 0) { \
 		METHOD_RETURN(MAKE_NULL); \
 	} \
@@ -2250,8 +2276,7 @@ MAKE_STAT_METHOD(fstat, GET_INT)
 
 METHOD_RESULT native_c_socket METHOD_PARAMS {
 	// socket(int domain, int type, int protocol)
-	int ret = socket(GET_INT(argv[0]), GET_INT(argv[1]), GET_INT(argv[2]));
-	METHOD_RETURN(MAKE_INT(ret));
+	METHOD_RETURN_C_INT(socket(GET_INT(argv[0]), GET_INT(argv[1]), GET_INT(argv[2])));
 }
 
 METHOD_RESULT native_c_sockaddr METHOD_PARAMS {METHOD_RETURN(make_sockaddr()); };
@@ -2339,7 +2364,7 @@ METHOD_RESULT native_c_fts_open EXT_METHOD_PARAMS {
 	// man 3 fts: "[EINVAL] The options were invalid, or the list was empty". macOS fts_open() accepts an empty list,
 	// then fts_read() and fts_close() crash.
 	if(!OBJ_LEN(argv[0])) {
-		errno = EINVAL;
+		c_errno_value = EINVAL;
 		METHOD_RETURN(MAKE_NULL);
 	}
 	for(i = 0; i < OBJ_LEN(argv[0]); i++) {
@@ -2350,6 +2375,7 @@ METHOD_RESULT native_c_fts_open EXT_METHOD_PARAMS {
 	// Without FTS_NOCHDIR, fts(3) changes the current directory, which is per process
 	options = GET_INT(argv[1]) | FTS_NOCHDIR;
 	fts = fts_open(obj_to_cstring_array(argv[0]), options, NULL);
+	SAVE_C_ERRNO();
 	if(!fts) {
 		METHOD_RETURN(MAKE_NULL);
 	}
@@ -2370,13 +2396,14 @@ METHOD_RESULT native_c_fts_read EXT_METHOD_PARAMS {
 		THROW_NEW_EXCEPTION(InvalidArgument, "Tried to c_fts_read() on closed C_FTS", "ftsp", argv[0]);
 	}
 	ent = fts_read(FTS_OBJECT_FTS(argv[0]));
+	SAVE_C_ERRNO();
 	FTS_OBJECT_LAST_ENTRY(argv[0]) = ent ? make_FTSENT(argv[0], ent) : MAKE_NULL;
 	METHOD_RETURN(FTS_OBJECT_LAST_ENTRY(argv[0]));
 }
 
 METHOD_RESULT native_c_fts_set EXT_METHOD_PARAMS {
 	THROW_IF_NOT_LAST_FTS_ENTRY(argv[0], argv[1]);
-	METHOD_RETURN(MAKE_INT(fts_set(FTS_OBJECT_FTS(argv[0]), FTSENT_OBJECT_ENT(argv[1]), GET_INT(argv[2]))));
+	METHOD_RETURN_C_INT(fts_set(FTS_OBJECT_FTS(argv[0]), FTSENT_OBJECT_ENT(argv[1]), GET_INT(argv[2])));
 }
 
 METHOD_RESULT native_c_fts_close EXT_METHOD_PARAMS {
@@ -2385,6 +2412,7 @@ METHOD_RESULT native_c_fts_close EXT_METHOD_PARAMS {
 		THROW_NEW_EXCEPTION(InvalidArgument, "Tried to c_fts_close() on closed C_FTS", "ftsp", argv[0]);
 	}
 	ret = fts_close(FTS_OBJECT_FTS(argv[0]));
+	SAVE_C_ERRNO();
 	// Closed even if fts_close() failed: its entries must not be accessed anymore
 	FTS_OBJECT_IS_OPEN(argv[0]) = 0;
 	FTS_OBJECT_LAST_ENTRY(argv[0]) = MAKE_NULL;
@@ -2428,20 +2456,16 @@ METHOD_RESULT native_set_field_ftsent_str_int EXT_METHOD_PARAMS {
 }
 
 METHOD_RESULT native_c_bind_Int_sockaddr_un METHOD_PARAMS {
-	int ret = bind(GET_INT(argv[0]), (struct sockaddr *) &GET_SOCKADDR_UN(argv[1]), sizeof(GET_SOCKADDR_UN(argv[1])));
-	METHOD_RETURN(MAKE_INT(ret));
+	METHOD_RETURN_C_INT(bind(GET_INT(argv[0]), (struct sockaddr *) &GET_SOCKADDR_UN(argv[1]), sizeof(GET_SOCKADDR_UN(argv[1]))));
 };
 METHOD_RESULT native_c_bind_Int_sockaddr_in METHOD_PARAMS {
-	int ret = bind(GET_INT(argv[0]), (struct sockaddr *) &GET_SOCKADDR_IN(argv[1]), sizeof(GET_SOCKADDR_IN(argv[1])));
-	METHOD_RETURN(MAKE_INT(ret));
+	METHOD_RETURN_C_INT(bind(GET_INT(argv[0]), (struct sockaddr *) &GET_SOCKADDR_IN(argv[1]), sizeof(GET_SOCKADDR_IN(argv[1]))));
 }
 METHOD_RESULT native_c_connect_Int_sockaddr_un METHOD_PARAMS {
-	int ret = connect(GET_INT(argv[0]), (struct sockaddr *) &GET_SOCKADDR_UN(argv[1]), sizeof(GET_SOCKADDR_UN(argv[1])));
-	METHOD_RETURN(MAKE_INT(ret));
+	METHOD_RETURN_C_INT(connect(GET_INT(argv[0]), (struct sockaddr *) &GET_SOCKADDR_UN(argv[1]), sizeof(GET_SOCKADDR_UN(argv[1]))));
 };
 METHOD_RESULT native_c_connect_Int_sockaddr_in METHOD_PARAMS {
-	int ret = connect(GET_INT(argv[0]), (struct sockaddr *) &GET_SOCKADDR_IN(argv[1]), sizeof(GET_SOCKADDR_IN(argv[1])));
-	METHOD_RETURN(MAKE_INT(ret));
+	METHOD_RETURN_C_INT(connect(GET_INT(argv[0]), (struct sockaddr *) &GET_SOCKADDR_IN(argv[1]), sizeof(GET_SOCKADDR_IN(argv[1]))));
 }
 
 // getsockname(int socket, struct sockaddr *restrict address, socklen_t *restrict address_len)
@@ -2452,6 +2476,7 @@ METHOD_RESULT native_c_getsockname METHOD_PARAMS {
 	VALUE ret = make_array(2), addr = MAKE_NULL;
 	memset(&ss, 0, sizeof(ss));
 	r = getsockname(GET_INT(argv[0]), (struct sockaddr *) &ss, &len);
+	SAVE_C_ERRNO();
 	if(r == 0) {
 		addr = make_sockaddr_from_storage(&ss);
 	}
@@ -2468,13 +2493,14 @@ METHOD_RESULT native_c_getsockopt METHOD_PARAMS {
 	int r;
 	VALUE ret = make_array(2);
 	r = getsockopt(GET_INT(argv[0]), GET_INT(argv[1]), GET_INT(argv[2]), &value, &len);
+	SAVE_C_ERRNO();
 	ARRAY_ITEMS(ret)[0] = MAKE_INT(r);
 	ARRAY_ITEMS(ret)[1] = r == 0 ? MAKE_INT(value) : MAKE_NULL;
 	METHOD_RETURN(ret);
 }
 
 METHOD_RESULT native_c_listen METHOD_PARAMS {
-	METHOD_RETURN(MAKE_INT(listen(GET_INT(argv[0]), GET_INT(argv[1]))));
+	METHOD_RETURN_C_INT(listen(GET_INT(argv[0]), GET_INT(argv[1])));
 };
 
 // accept(int socket, struct sockaddr *restrict address, socklen_t *restrict address_len)
@@ -2485,6 +2511,7 @@ METHOD_RESULT native_c_accept METHOD_PARAMS {
 	VALUE ret = make_array(2), addr = MAKE_NULL;
 	memset(&ss, 0, sizeof(ss));
 	r = accept(GET_INT(argv[0]), (struct sockaddr *) &ss, &len);
+	SAVE_C_ERRNO();
 	if(r != -1) {
 		addr = make_sockaddr_from_storage(&ss);
 	}
@@ -2506,6 +2533,7 @@ METHOD_RESULT native_c_recvfrom METHOD_PARAMS {
 	VALUE addr = MAKE_NULL;
 	memset(&ss, 0, sizeof(ss));
 	r = recvfrom(GET_INT(argv[0]), OBJ_DATA_PTR(buf), GET_INT(argv[1]), GET_INT(argv[2]), (struct sockaddr *) &ss, &len);
+	SAVE_C_ERRNO();
 	if(r > -1) {
 		assert(r <= GET_INT(argv[1]));
 		OBJ_LEN(buf) = r;
@@ -2522,7 +2550,7 @@ METHOD_RESULT native_c_recvfrom METHOD_PARAMS {
 	METHOD_RETURN(ret);
 }
 METHOD_RESULT native_c_send METHOD_PARAMS {
-	METHOD_RETURN(MAKE_INT(send(GET_INT(argv[0]), OBJ_DATA_PTR(argv[1]), OBJ_LEN(argv[1]), GET_INT(argv[2]))));
+	METHOD_RETURN_C_INT(send(GET_INT(argv[0]), OBJ_DATA_PTR(argv[1]), OBJ_LEN(argv[1]), GET_INT(argv[2])));
 };
 
 METHOD_RESULT native_Arr_mm METHOD_PARAMS {
@@ -2538,7 +2566,7 @@ METHOD_RESULT native_MultiMethod_arr METHOD_PARAMS {
 
 METHOD_RESULT native_sysconf_int METHOD_PARAMS {
 	errno = 0;
-	METHOD_RETURN(MAKE_INT(sysconf(GET_INT(argv[0]))));
+	METHOD_RETURN_C_INT(sysconf(GET_INT(argv[0])));
 }
 
 GLOBAL_VAR_INDEX get_global_index(VM *vm, const char *name, size_t name_len) {
@@ -3711,7 +3739,7 @@ void vm_init(VM *vm, int argc, char **argv) {
 	_doc(vm, "", "Use WTERMSIG macro.");
 
 	register_global_func(vm, 0, "c_errno",     &native_c_errno,    0);
-	_doc(vm, "", "Use errno macro.");
+	_doc(vm, "", "errno right after the last c_* call that sets errno, in this thread");
 	register_global_func(vm, 0, "c_strerror",  &native_c_strerror,     1, "errnum",   vm->Int);
 	_doc(vm, "", "Call STRERROR(2)");
 

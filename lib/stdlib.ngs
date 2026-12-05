@@ -2760,6 +2760,9 @@ section "Exceptions" {
 	doc CError constructor. In addition to storing message field, adds errno and errno_name fields.
 	F init(e:CError, message:Str) super(e, c_errno(), message)
 
+	# Int() sets errno
+	TEST c_close(-1); Int("1", 10); c_errno().assert(C_EBADF, "c_errno() is the errno of the last c_* call"); true
+
 
 	doc Exception representing a failure to kill() a process
 	type KillFail(CError)

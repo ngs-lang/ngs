@@ -15,6 +15,7 @@
 * `c_poll(Arr, Int)` returns null revents when `poll()` fails
 * Improve `status()`
 * Fix `IO::handlers::Splitter(sep)` ignoring `sep`
+* Fix `c_errno()` returning errno changed by code that ran after the failed `c_*` call
 
 ## 2026-11-28 Version 0.3.0
 
