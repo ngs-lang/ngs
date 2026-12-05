@@ -1,7 +1,6 @@
 ## (UNRELEASED) Version 0.3.1
 
 ### New features
-* Add `glob(Str)`, `glob(Path)`, `c_glob(pattern, flags, errfunc)`, `C_GLOB_*` and `GlobFail` - GLOB(3)
 * Add `c_fts_open(path_argv, options)`, `c_fts_open(path_argv, options, compar)`, `c_fts_read(ftsp)`, `c_fts_set(ftsp, f, instr)`, `c_fts_close(ftsp)`, `C_FTSENT` fields and `C_FTS_*` - FTS(3)
 * Add `fnmatch(Str, Str)`, `fnmatch(Str, Path)`, `c_fnmatch(pattern, string, flags)`, `C_FNM_*` and `FnmatchFail` - FNMATCH(3)
 * Add `Glob` pattern - FNMATCH(3)
