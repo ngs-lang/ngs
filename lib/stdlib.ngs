@@ -6294,15 +6294,22 @@ section "Path" {
 	TEST dir("/").all({A.Type().name == 'Path'})
 	TEST dir("/", subtype=true).all({ (A is Path) and (A.Type().name != 'Path') })
 
+	doc A directory entry
+	doc rel_path - path relative to dirname
+	type DirEntry
+	F init(e:DirEntry, basename:Str, rel_path:Str) init(args())
+
 	doc List directory contents recursively, depth first, pre-order, and call cb with Path() of each item under dirname. "." and ".." are excluded.
 	doc A directory replaced by a symbolic link during the listing is followed, also with follow_symlinks=false.
 	doc Throws DirFail when dirname or a directory under it cannot be listed.
 	doc subtype - Select type of passed items: true for Path sub-type, false for Path type
 	doc raw - Call cb with the path relative to dirname
 	doc follow_symlinks - Descend into symbolic links to directories
+	doc descend - Pattern matched against the DirEntry of each directory under dirname. No match skips the directory's contents.
 	doc %RET - unspecified at this time, do not count on it
 	doc %EX - dir("src", recursive=true).path  # ["src/a", "src/a/m.c", "src/b.c"]
-	F dir(dirname:Str, cb:Fun, subtype=false, raw=false, recursive=false, follow_symlinks=false) {
+	doc %EX - dir("src", recursive=true, descend=Not("a")).path  # ["src/a", "src/b.c"]
+	F dir(dirname:Str, cb:Fun, subtype=false, raw=false, recursive=false, follow_symlinks=false, descend=Any) {
 		guard recursive
 		# Resolved, so a symbolic link root is listed as by dir().
 		# Absolute, so that chdir() in cb is safe. man 3 fts: "changing the current working directory either during or between calls to fts_read() ...
@@ -6328,6 +6335,9 @@ section "Path" {
 					rel = entry.fts_path[after_root]
 					path = dirname / rel
 					entry.fts_info in LIST_FAILED throws DirFail(entry.fts_errno, 'Failed to list directory contents').set('dirname', path)
+					if (entry.fts_info == C_FTS_D) and (DirEntry(entry.fts_name, rel) !~ descend) {
+						c_fts_set(ftsp, entry, C_FTS_SKIP)
+					}
 					if raw {
 						cb(rel)
 					} else {
@@ -6353,6 +6363,8 @@ section "Path" {
 	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(touch "${d}/sub/f"); $(ln -s sub "${d}/l"); dir("${d}/l", recursive=true).path =~ ["${d}/l/f"]
 	# sub/f cannot be stat()ed (C_FTS_NS) but is listed, as by dir()
 	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(touch "${d}/sub/f"); $(chmod 444 "${d}/sub"); r = dir(d.path, recursive=true).path; $(chmod 755 "${d}/sub"); "${d}/sub/f" in r
+	TEST d = TmpDir(); $(mkdir -p "${d}/sub" "${d}/a/sub"); $(touch "${d}/sub/f" "${d}/a/sub/g"); dir(d.path, raw=true, recursive=true, descend=Not("sub")).sort() =~ ["a", "a/sub", "sub"]
+	TEST d = TmpDir(); $(mkdir -p "${d}/sub" "${d}/a/sub"); $(touch "${d}/sub/f" "${d}/a/sub/g"); dir(d.path, raw=true, recursive=true, descend={"rel_path": Not("a/sub")}).sort() =~ ["a", "a/sub", "sub", "sub/f"]
 
 	doc List directory contents and call cb with Path() of each found item. "." and ".." are excluded.
 	doc Same as dir(dirname.path, *args)
@@ -8606,6 +8618,13 @@ TEST %[w1 w2].filter(/1/) == %[w1]
 TEST %[1 w2].filter(/1/) == []
 TEST m = "abc" =~ Capture(/(a)(b)(c)/); m.matches == %[abc a b c]
 TEST m = "abc" =~ Capture(/(?P<AAA>a)/); m.named.get("AAA") == 'a'
+
+# After the BasicTypeInstance (Str), SubSeq and RegExp methods, so that it is tried before them
+doc Match the basename against a text pattern
+F =~(e:DirEntry, pattern, mc:MatchContext) {
+	guard (pattern is Str) or (pattern is SubSeq) or (pattern is RegExp)
+	(=~)(e.basename, pattern, mc)
+}
 
 doc Replace all occurrences of r
 doc mapper - Function that will be called with one matching string at a time that provides the replacement
