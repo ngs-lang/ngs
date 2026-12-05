@@ -6365,6 +6365,7 @@ section "Path" {
 	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(touch "${d}/sub/f"); $(chmod 444 "${d}/sub"); r = dir(d.path, recursive=true).path; $(chmod 755 "${d}/sub"); "${d}/sub/f" in r
 	TEST d = TmpDir(); $(mkdir -p "${d}/sub" "${d}/a/sub"); $(touch "${d}/sub/f" "${d}/a/sub/g"); dir(d.path, raw=true, recursive=true, descend=Not("sub")).sort() =~ ["a", "a/sub", "sub"]
 	TEST d = TmpDir(); $(mkdir -p "${d}/sub" "${d}/a/sub"); $(touch "${d}/sub/f" "${d}/a/sub/g"); dir(d.path, raw=true, recursive=true, descend={"rel_path": Not("a/sub")}).sort() =~ ["a", "a/sub", "sub", "sub/f"]
+	TEST d = TmpDir(); $(mkdir -p "${d}/.git" "${d}/a"); $(touch "${d}/.git/f" "${d}/a/g"); dir(d.path, raw=true, recursive=true, descend=Not(Glob(".*"))).sort() =~ [".git", "a", "a/g"]
 
 	doc List directory contents and call cb with Path() of each found item. "." and ".." are excluded.
 	doc Same as dir(dirname.path, *args)
@@ -6430,6 +6431,19 @@ section "Path" {
 	TEST fnmatch("*", ".a", C_FNM_PERIOD).assert(false, "flags are passed"); true
 	TEST fnmatch("*.c", Path("a.c")).assert(true, "a Path matches")
 	TEST fnmatch("A", "a", C_FNM_CASEFOLD).assert(true, "C_FNM_CASEFOLD is available")
+
+	doc A shell-style pattern. Matched with fnmatch().
+	doc flags - C_FNM_* flags, combined with bor()
+	type Glob
+	F init(g:Glob, pattern:Str, flags:Int=0) init(args())
+
+	doc Checks for fnmatch() match
+	doc %EX - %[a.c b.h].filter(Glob("*.c"))  # %[a.c]
+	F =~(x, g:Glob, _mc:MatchContext) (x is Str) and fnmatch(g.pattern, x, g.flags)
+
+	F Str(g:Glob) g.pattern
+
+	TEST %[a.c b.h].filter(Glob("*.c")) == %[a.c]
 
 	doc c_fts_open() with a compar function. Throws NotImplemented.
 	F c_fts_open(path_argv:Arr, options:Int, compar:Fun) throw NotImplemented("c_fts_open() with compar is not implemented")
@@ -8641,10 +8655,10 @@ TEST %[1 w2].filter(/1/) == []
 TEST m = "abc" =~ Capture(/(a)(b)(c)/); m.matches == %[abc a b c]
 TEST m = "abc" =~ Capture(/(?P<AAA>a)/); m.named.get("AAA") == 'a'
 
-# After the BasicTypeInstance (Str), SubSeq and RegExp methods, so that it is tried before them
+# After the BasicTypeInstance (Str), SubSeq, RegExp and Glob methods, so that it is tried before them
 doc Match the basename against a text pattern
 F =~(e:DirEntry, pattern, mc:MatchContext) {
-	guard (pattern is Str) or (pattern is SubSeq) or (pattern is RegExp)
+	guard (pattern is Str) or (pattern is SubSeq) or (pattern is RegExp) or (pattern is Glob)
 	(=~)(e.basename, pattern, mc)
 }
 
