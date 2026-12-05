@@ -16,6 +16,7 @@ Recommended review agents: one per section, running in parallel with no shared c
 * Code Quality
     * Naming. Not too specific. Not too generic. Parameter name corresponds to semantics of how it's being used inside the function.
         * Not a word that is special in NGS, e.g. `collector`
+    * Fewer parameters, except in C exposure (the native and its stdlib wrapper). Where possible, propose how to have less
     * Readability. Each line is clear at first read to someone who didn't write it.
         * Named items instead of indexes: `.apply(F(ret, data, address) {...})`, not `.{ A[0] ... A[1..3] }`
         * In C, one initialized variable per declaration line
@@ -36,7 +37,7 @@ Recommended review agents: one per section, running in parallel with no shared c
     * Behave like other similar types and methods
     * When adding a method, consider whether it makes sense to add implementation for other types so that users won't have to guess which are implemented
     * Use verbs NGS already has instead of new names
-    * Copy the doc and style of an existing method of the same shape
+    * Copy the doc and style of an existing method of the same shape, also where it differs from the Docs rules on what a `doc` says
     * Order of definitions follows similar sections (e.g. type, constructors, main methods, then ==/Str/inspect, TESTs last)
     * A constructor returns the most specific type it can for the input
     * No new syntax unless there is no other way
@@ -59,7 +60,12 @@ Recommended review agents: one per section, running in parallel with no shared c
     * No variants of the same case, and no tests for behavior already covered
     * A fix's test fails on the base commit and passes on the head; a new case fails without its change
 * Docs
-    * Every new public method has `doc` with params, `%RET`, and `%EX` where it helps
+    * Every new public method has a `doc` (a copied one: see Alignment):
+        * What the thing is, in a few words (`doc A test`)
+        * Parameters: only what the name doesn't say
+        * `%RET`, terse
+        * `%EX` where it helps
+        * No usage prose, no "does not X", no repeating other docs unless necessary
     * Documentation should be concise
     * Documentation must not include historical survey of how we arrived at current implementation
     * Install and usage steps (README, `doc` `%EX`, `release.md`) are confirmed by a run or by the tool's docs or source, not assumed
