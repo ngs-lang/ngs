@@ -45,6 +45,15 @@
 // DIR
 #include <dirent.h>
 #include <glob.h>
+#ifdef _GNU_SOURCE
+#include <fnmatch.h>
+#else
+// glibc fnmatch.h defines FNM_LEADING_DIR, FNM_CASEFOLD and FNM_EXTMATCH only with _GNU_SOURCE once _POSIX_C_SOURCE is set.
+// features.h was already read without it, so the rest of this file keeps the non-GNU API.
+#define _GNU_SOURCE
+#include <fnmatch.h>
+#undef _GNU_SOURCE
+#endif
 
 #include <errno.h>
 
@@ -2186,6 +2195,10 @@ static int glob_errfunc(const char *epath, int eerrno) {
 	return abort_scan;
 }
 
+METHOD_RESULT native_c_fnmatch METHOD_PARAMS {
+	METHOD_RETURN(MAKE_INT(fnmatch(obj_to_cstring(argv[0]), obj_to_cstring(argv[1]), GET_INT(argv[2]))));
+}
+
 METHOD_RESULT native_c_glob EXT_METHOD_PARAMS {
 	glob_t g;
 	GLOB_ERRFUNC_INFO info = {.vm = vm, .ctx = ctx, .errfunc = argv[2], .mr = METHOD_OK};
@@ -3646,6 +3659,8 @@ void vm_init(VM *vm, int argc, char **argv) {
 	_doc(vm, "", "Call GLOB(3)");
 	_doc(vm, "errfunc", "Null or called with (epath:Str, errno:Int) for each directory that can not be opened or read. A truthy result aborts the scan.");
 	_doc(vm, "%RET", "Arr: [status:Int, pglob:Hash] - pglob has the glob_t fields gl_offs, gl_flags, gl_pathv (Arr of Str) and, where the platform has it, gl_matchc");
+	register_global_func(vm, 0, "c_fnmatch", &native_c_fnmatch,         3,"pattern",  vm->Str, "string", vm->Str, "flags", vm->Int);
+	_doc(vm, "", "Call FNMATCH(3)");
 	register_global_func(vm, 1, "c_fts_open", &native_c_fts_open,       3,"path_argv", vm->Arr, "options", vm->Int, "compar", vm->Null);
 	_doc(vm, "", "Call FTS_OPEN(3). FTS_NOCHDIR is always added: the current directory is per process.");
 	_doc(vm, "path_argv", "Arr of Str");
@@ -4283,6 +4298,18 @@ void vm_init(VM *vm, int argc, char **argv) {
 #endif
 #ifdef GLOB_PERIOD
 	E(GLOB_PERIOD);
+#endif
+
+	// --- man 3 fnmatch ---
+	E(FNM_NOMATCH); E(FNM_NOESCAPE); E(FNM_PATHNAME); E(FNM_PERIOD);
+#ifdef FNM_LEADING_DIR
+	E(FNM_LEADING_DIR);
+#endif
+#ifdef FNM_CASEFOLD
+	E(FNM_CASEFOLD);
+#endif
+#ifdef FNM_EXTMATCH
+	E(FNM_EXTMATCH);
 #endif
 
 	// --- man 2 waitpid ---

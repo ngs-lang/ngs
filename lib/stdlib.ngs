@@ -6409,6 +6409,28 @@ section "Path" {
 	TEST glob("/nonexistent-ngs-test-dir/*") == []
 	TEST c_glob("/nonexistent-ngs-test-dir/*", C_GLOB_NOCHECK, null)[1] =~ {"gl_pathv": ["/nonexistent-ngs-test-dir/*"]}
 
+	doc Represents a failure in fnmatch() call.
+	type FnmatchFail(Error)
+
+	doc Match a string against a shell-style pattern. Wrapper around FNMATCH(3). Throws FnmatchFail on error.
+	doc flags - C_FNM_* flags, combined with bor()
+	doc %RET - Bool
+	doc %EX - fnmatch('*.c', 'a.c')  # true
+	F fnmatch(pattern:Str, string:Str, flags:Int=0) {
+		status = c_fnmatch(pattern, string, flags)
+		status == 0 returns true
+		status == C_FNM_NOMATCH returns false
+		throw FnmatchFail("Failed to fnmatch()").set(pattern=pattern, string=string, status=status)
+	}
+
+	doc Match a path against a shell-style pattern. Same as fnmatch(pattern, p.path, *args, **kwargs)
+	F fnmatch(pattern:Str, p:Path, *args, **kwargs) fnmatch(pattern, p.path, *args, **kwargs)
+
+	TEST fnmatch("*.c", "a.c").assert(true, "a match")
+	TEST fnmatch("*", ".a", C_FNM_PERIOD).assert(false, "flags are passed"); true
+	TEST fnmatch("*.c", Path("a.c")).assert(true, "a Path matches")
+	TEST fnmatch("A", "a", C_FNM_CASEFOLD).assert(true, "C_FNM_CASEFOLD is available")
+
 	doc c_fts_open() with a compar function. Throws NotImplemented.
 	F c_fts_open(path_argv:Arr, options:Int, compar:Fun) throw NotImplemented("c_fts_open() with compar is not implemented")
 
