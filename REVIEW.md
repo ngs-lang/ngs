@@ -10,7 +10,7 @@ Recommended review agents: one per section, running in parallel with no shared c
 
 * Problem and solution
     * Doubt the definition of the problem. Is it the real problem, or a symptom or a special case of another one?
-    * Check that the solution is the best one for the problem: simplest, most semantically correct, etc. Compare with alternatives.
+    * Check that the solution is the best one for the problem: simplest, most semantically correct (each unit of code, no matter the size), etc. Compare with alternatives.
     * Also for what the brief lists as decided
     * An external facility is used as its docs intend, in the setup the change targets
 * Code Quality
