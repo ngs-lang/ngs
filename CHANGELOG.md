@@ -5,6 +5,7 @@
 * Add `fnmatch(Str, Str)`, `fnmatch(Str, Path)`, `c_fnmatch(pattern, string, flags)`, `C_FNM_*` and `FnmatchFail` - FNMATCH(3)
 * Add `Glob` pattern - FNMATCH(3)
 * Add `recursive`, `follow_symlinks` and `descend` parameters to `dir(Str, Fun)`, and `DirEntry` - recursive directory listing
+* Add `ngs --test [--verbose] FILE...`, `test(Arr)`, `TestRun` and `TestLoadFail` - run the `Test`s of test files
 
 ### Fixes and improvements
 * Fix `FieldNotFound` from `.(c_sockaddr, Str)`, `.(c_sockaddr_un, Str)` and `.(c_sockaddr_in, Str)` having no `backtrace`

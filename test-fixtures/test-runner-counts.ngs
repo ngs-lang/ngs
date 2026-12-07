@@ -1,0 +1,5 @@
+ns {
+	Test("passes", { 1 })
+	Test("fail without pattern", { assert(false) })
+	Test("fail with pattern", { assert(1, 2) })
+}

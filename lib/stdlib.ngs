@@ -9955,6 +9955,16 @@ section "Bootstrap" {
 				return 0
 			}
 
+			if a == '--test' {
+				ARGV.shift()
+				verbose = ARGV.get(0) == '--verbose'
+				if verbose {
+					ARGV.shift()
+				}
+				not(ARGV) throws InvalidCommandLineArguments("No test files given")
+				return test(ARGV, verbose=verbose).tap(echo_cli).ExitCode()
+			}
+
 			if a in %[-e -p -pj -ppj -pi -pl -pil -pjl -pc -pt] {
 				sw = ARGV.shift()
 				# Newline at the end is for avoiding # commenting out the closing }

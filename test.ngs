@@ -10,6 +10,12 @@ F assert(f:Fun, t:Type, msg:Str="Assertion failed") {
 	r
 }
 
+doc The path of a file in the test-fixtures directory
+F test_fixture(name:Str) realpath(ARGV0).before_last('/') / 'test-fixtures' / name
+
+doc The output lines of ngs --test on a test fixture
+F ngs_test_fixture_lines(name:Str) `ok: ${ORIG_ARGV[0]} --test ${test_fixture(name)}`.lines()
+
 F perform_test(test_code:Str) {
 	F ok(x) throw Error("Don't know how to check test result of type ${x.Type()}")
 	F ok(x:Bool) x

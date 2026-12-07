@@ -12,6 +12,8 @@ ngs - Next Generation Shell.
 
 **ngs** [**-e**|**-E**|**-p**|**-pi**|**-pj**|**-ppj**|**-pl**|**-pjl**|**-pt**] *expression* [arguments]
 
+**ngs** **--test** [**--verbose**] *file*...
+
 **ngs** [**-h**|**--help**]
 
 # DESCRIPTION
@@ -44,6 +46,8 @@ Using *expression* in the options described below is equivalent to running a scr
 
 **-pt** prints the resulting *expression* value as a table.
 
+**--test** runs the `Test`s of the given test files. Each file is an `ns { ... }` with `Test(...)` calls. With **--verbose**, a failure also prints the full exception and backtrace.
+
 **-h** and **--help** shows help
 
 # MOTIVATION
@@ -64,6 +68,8 @@ The exit code is whatever the running code (*script_name* or *expression*) retur
 * Anything else, including user-defined types without `ExitCode(x:T)` method will result 0.
 
 In case of an uncaught exception, the exit code is 240. In cases where additional errors were encountered during exiting, the exit codes will be greater than 240, [ngslang(1)](ngslang.1.md) has specific information on that.
+
+**--test** exits with 0 when all tests pass, 1 when any fails, 2 when a test file fails to load or has no tests.
 
 # ENVIRONMENT
 

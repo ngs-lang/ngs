@@ -1,0 +1,14 @@
+ns {
+	Test("logs", {
+		log("x=1")
+		log("a\nb")
+		log("")
+		assert(1, 2)
+	})
+	Test("assert with pattern", {
+		assert(2, 3)
+	})
+	Test("cause", {
+		throw Error("outer", Error("a\nb"))
+	})
+}

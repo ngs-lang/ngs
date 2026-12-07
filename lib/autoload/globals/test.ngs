@@ -1,11 +1,22 @@
 doc Represents failed test.
 type TestFail(Error)
 
+doc Represents a failure to load a test file.
+type TestLoadFail(Error)
+
+doc Represents a run of the Tests of test files.
+doc results - Arr of {'test': Test, 'result': Result, 'logs': Arr of Str}
+doc verbose - echo_cli() also prints each failure's full exception and backtrace
+type TestRun
+
 doc Represents an informational, human readable message a successful test would present to the user.
 type TestMessage(FullBox)
 
 doc Initialize TestFail.
 F init(tf:TestFail, message:Str) init(args())
+
+doc %RET - Always 2
+F ExitCode(e:TestLoadFail) 2
 
 # TODO show standard error output on one changing line instead of occupying a lot of space
 
@@ -259,5 +270,125 @@ doc %RET - Result (Success/Failure)
 doc %EX - Test("addition", { 1 + 1 })()  # <Success val=2>
 F call(t:Test) Result(t.body)
 
+block _ {
+	global log, test, Bool, ExitCode, echo_cli
+
+	test_logs = DynVar()
+
+	doc Collect s into the running test's log
+	F log(s:Str) {
+		logs = test_logs.get(null)
+		guard logs is not Null
+		logs.push(s)
+	}
+
+	F summary(passed:Int, failed:Int, total:Int) "${passed}/${failed}/${total} - success/fail/total - tests"
+
+	doc Runs the Tests of the files.
+	doc files - Paths of files, each an ns { } with Tests
+	doc verbose - echo_cli() also prints each failure's full exception and backtrace
+	doc %RET - TestRun
+	doc %EX - test(["math.test.ngs"]).Bool()  # true
+	F test(files:Arr, verbose:Bool=false) {
+		tests = files.flat_map(F(file) {
+			fname = Str(file)
+			result = try {
+				program_bytecode = compile(read(fname), fname)
+				bootstrap_print_compilation_warnings(program_bytecode, fname)
+				program_func = load(program_bytecode, "test file: $fname")
+				program_func()
+			} catch(e:Exception) {
+				throw TestLoadFail("Failed to load test file $fname", e).set(fname=fname)
+			}
+			result is not Namespace throws TestLoadFail("Value of test file $fname is not a namespace").set(fname=fname, value=result)
+			file_tests = result.values().filter(Test)
+			not(file_tests) throws TestLoadFail("No tests in test file $fname").set(fname=fname)
+			file_tests
+		})
+
+		passed = 0
+		failed = 0
+		last_status_time = time()
+		results = tests.map(F(t) {
+			logs = []
+			r = test_logs.run(logs, { t() })
+			if r {
+				passed += 1
+			} else {
+				failed += 1
+			}
+			if time() - last_status_time > 5 {
+				status(summary(passed, failed, tests.len()))
+				last_status_time = time()
+			}
+			{'test': t, 'result': r, 'logs': logs}
+		})
+		status(summary(passed, failed, tests.len()))
+		TestRun().set(results=results, verbose=verbose)
+	}
+
+	doc Whether no test failed
+	F Bool(tr:TestRun) tr.results.none({'result': Failure})
+
+	doc %RET - 0 when no test failed, 1 otherwise
+	F ExitCode(tr:TestRun) tr.Bool().ExitCode()
+
+	F echo_assert_details(e:Exception, pfx:Str) null
+	F echo_assert_details(e:AssertFail, pfx:Str) {
+		echo("${pfx}val: ${code(e.val)}")
+		if 'pattern' in e {
+			echo("${pfx}pattern: ${code(e.pattern)}")
+		}
+	}
+
+	# The exception, the line of the failing call in the test file, then the causes, each indented one more level
+	F echo_failure(e:Exception, test_file:Str, level:Int=0) {
+		label = if level 'Cause: ' else ''
+		echo("  " * level + label + e.Type().name)
+		details_pfx = "  " * (level + 1)
+		exception_specific_message(e).flat_map(lines).each(F(line) echo(details_pfx + line))
+		echo_assert_details(e, details_pfx)
+		locations = e.backtrace.frames.map(F(frame) frame.ip.resolve_instruction_pointer()).filter({'file': test_file})
+		if locations {
+			echo("${details_pfx}at ${test_file}:${locations[-1].first_line}")
+		}
+		if 'cause' in e {
+			echo_failure(e.cause, test_file, level + 1)
+		}
+	}
+
+	doc Echo the value before exiting the program, when the value is a result of evaluating the whole program.
+	doc Prints each failure (header, logs, exception), then the summary line.
+	doc %STATUS - experimental
+	F echo_cli(tr:TestRun) {
+		failures = tr.results.filter({'result': Failure})
+		failures.each(F(failure) {
+			location = failure.test.body.ip().resolve_instruction_pointer()
+			echo("=== FAIL ${failure.test.name} (${location.file}:${location.first_line}) ===")
+			failure.logs.flat_map(F(entry) entry.lines() or ['']).each(F(line) echo("log: $line"))
+			echo_failure(failure.result.val, location.file)
+			if tr.verbose {
+				print_exception(failure.result.val, echo=echo(1, X))
+			}
+		})
+		echo(summary(tr.results.count({'result': Success}), failures.len(), tr.results.len()))
+	}
+}
+
 TEST (ns { Test("a", { 1 }) }).a is Test
 TEST try ns { Test("a", { 1 }); Test("a", { 2 }) } catch(e:AssertFail) true
+TEST try test(['no-such-file.ngs']) catch(e:TestLoadFail) e.ExitCode() == 2
+TEST try test([test_fixture('test-runner-no-tests.ngs')]) catch(e:TestLoadFail) e.message ~ /^No tests/
+TEST f = test_fixture('test-runner.ngs'); l = File(f).lines().index(/assert\(2, 3\)/) + 1; "  at $f:$l" in ngs_test_fixture_lines('test-runner.ngs')
+TEST output = ngs_test_fixture_lines('test-runner.ngs'); "  val: 2" in output and "  pattern: 3" in output
+TEST f = test_fixture('test-runner.ngs'); `ok: ${ORIG_ARGV[0]} --test --verbose $f` ~ /Frame \d+:/
+TEST output = ngs_test_fixture_lines('test-runner.ngs'); output.index("log: x=1") < output.index("  val: 1")
+TEST "log: b" in ngs_test_fixture_lines('test-runner.ngs')
+TEST "log: " in ngs_test_fixture_lines('test-runner.ngs')
+TEST "1/2/3 - success/fail/total - tests" in ngs_test_fixture_lines('test-runner-counts.ngs')
+TEST f = test_fixture('test-runner.ngs'); $(ok: ${ORIG_ARGV[0]} --test $f).processes[0].exit_code == 1
+TEST f = test_fixture('test-runner-counts.ngs'); "1/2/3 - success/fail/total - tests" in $(ok: ${ORIG_ARGV[0]} -e 'test(ARGV)' $f 2>${true}).processes[0].stderr
+TEST f = test_fixture('test-runner-counts.ngs'); $(ok: ${ORIG_ARGV[0]} -e 'test(ARGV)' $f 2>${true}).processes[0].stderr.lines().count(/success\/fail\/total/) == 1
+TEST "  Cause: Error" in ngs_test_fixture_lines('test-runner.ngs')
+TEST "    b" in ngs_test_fixture_lines('test-runner.ngs')
+TEST f = test_fixture('test-runner.ngs'); l = File(f).lines().index(/Test\("logs"/) + 1; "=== FAIL logs ($f:$l) ===" in ngs_test_fixture_lines('test-runner.ngs')

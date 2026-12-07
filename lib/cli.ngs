@@ -25,6 +25,10 @@ ns {
 			"  ngs -pi EXPR    evaluate EXPR and print inspection (detailed information) of the result"
 			"  (in EXPR, _ variable contains (on-demand) read and parsed stdin)"
 			""
+			"Option 4: run tests"
+			"  ngs --test [--verbose] FILE..."
+			"                  run the tests in the test files"
+			""
 			"For more information, see NGS site at https://ngs-lang.org/"
 		]))
 	}
