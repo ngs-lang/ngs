@@ -19,6 +19,7 @@
 * Improve `status()`
 * Fix `IO::handlers::Splitter(sep)` ignoring `sep`
 * Fix `c_errno()` returning errno changed by code that ran after the failed `c_*` call
+* Fix printed backtrace frames pointing past the expression that threw
 * Document `status(Str)`, `acquire(Lock, Fun)` return value, `encode_json(x, hints)` and `store(path, data, encode_hints)` `pretty` hint
 * Fix `dir(Str)` documentation saying `.` and `..` are included
 

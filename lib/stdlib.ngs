@@ -8899,7 +8899,8 @@ F init(lines:Lines, backtrace:Backtrace, parent_backtrace=null) {
 	backtrace.frames.each_idx_val(F(idx, frame) {
 		# Don't print frames that overlap with parent exception
 		frame.ip == (try parent_frames[idx].ip) returns
-		l = resolve_instruction_pointer(frame.ip)
+		# frame.ip points after the instruction; ngs.c also resolves ip - 1
+		l = resolve_instruction_pointer(frame.ip - 1)
 		closure = " [in ${frame.closure.meta().name}]" tor ''
 		push(lines, "Frame $idx: ${l.file}:${l.first_line}:${l.first_column} - ${l.last_line}:${l.last_column}$closure")
 	})
