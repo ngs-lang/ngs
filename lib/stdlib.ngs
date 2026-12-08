@@ -2812,6 +2812,7 @@ section "Lock and friends" {
 	}
 
 	doc Call cb with lock l held. Releases the lock after cb returns or throws.
+	doc %RET - Whatever cb returns
 	doc %EX - l = Lock()
 	doc %EX - ...
 	doc %EX - l.acquire(F() {
@@ -6019,6 +6020,7 @@ section "Logging and status reporting" {
 
 		status_terminal = null
 
+		doc Show status s: set the terminal title (restored on exit) if stderr is a terminal, else print "[STATUS TIME] s" to stderr.
 		doc %RET - s
 		F status(s:Str) {
 			if status_terminal is Null {
@@ -6253,7 +6255,7 @@ section "Path" {
 	type DirFail(CError)
 
 	# TODO: recode after https://github.com/ngs-lang/ngs/issues/45 is solved
-	doc List directory contents. Warning: "." and ".." are included.
+	doc List directory contents.
 	doc Throws DirFail when directory can not be listed.
 	doc subtype - Select type of returned items: true for Path sub-type, false for Path type
 	doc %RET - Arr of Path or it's sub-type
@@ -6261,7 +6263,6 @@ section "Path" {
 	doc %EX - dir("tmp/v8", true).filter(Dir)   # [ ..., <Dir path=tmp/v8/tools>, <Dir path=tmp/v8/infra>, ... ]
 	F dir(dirname:Str, subtype=false, **kwargs) collector dir(dirname, collect, subtype, **(kwargs.without('subtype')))
 
-	# TODO: filter out "." and ".." ?
 	doc List directory contents and call cb with Path() of each found item. "." and ".." are excluded.
 	doc %RET - unspecified at this time, do not count on it
 	doc %EX - 's=Stats(); dir("tmp/v8", {s.push(A.Type().name)}, true); s  # <Stats: {File=23, Dir=16}>'
@@ -6960,6 +6961,7 @@ doc %EX - fetch(File("1.json"))  # Data structure, the parsed JSON
 F fetch(p:Path, decode_hints:Hash={}) p.path.fetch(decode_hints)
 
 doc encode() and write() the data to the file
+doc encode_hints - See encode_json() hints ('pretty' needs jq)
 doc %RET - null (but subject to change)
 F store(filename:Str, data, encode_hints:Hash={}) {
 	write(filename, encode(data, {'filename': filename} + encode_hints))
@@ -6967,6 +6969,7 @@ F store(filename:Str, data, encode_hints:Hash={}) {
 }
 
 doc encode() and write() the data to the file
+doc encode_hints - See encode_json() hints ('pretty' needs jq)
 F store(file:File, data, encode_hints:Hash={}) store(file.path, data, encode_hints)
 
 doc Same as store(target, data, encode_hints)
@@ -8849,7 +8852,7 @@ F exception_specific_message(jdf:JsonDecodeFail) {
 }
 
 doc Format KeyNotFound exception message for ENV global variable.
-doc %RET - Str
+doc %RET - Lines
 F exception_specific_message(knf:KeyNotFound) {
 	guard knf.container === ENV
 	Lines(["Environment variable '${knf.key}' is not set."])
@@ -9500,7 +9503,7 @@ F realpath(p:Path) {
 section "JSON" {
 	doc Convert data structure into JSON compatible data using JsonData and call built-in encode_json().
 	doc Implement JsonData() for your own types to customize converting to JSON.
-	doc hints - Hash, set 'pretty' to true to pretty-print the JSON
+	doc hints - Hash. {'pretty': true} - pretty-print with jq, AssertFail if jq is missing. {'pretty': 'best-effort'} - pretty-print if jq is available.
 	doc %RET - Str
 	F encode_json(x, hints:Hash = {}) {
 		ret = super(JsonData(x))
