@@ -270,26 +270,20 @@ inline_space = [ \t]+
 newline_space = (inline_space? [\n]+ inline_space?)+
 
 commands =
-	space? c:command commands-separator cs:commands {
+	acc:expressions-node (space? c:command commands-separator {
 		if(c) {
-			PREPEND_NODE(cs, c);
+			append_ast_node_child(acc, c);
 		}
-		$$ = cs;
+	})* space? (c:command commands-separator? space? {
+		if(c) {
+			append_ast_node_child(acc, c);
+		}
+	})? {
+		$$ = acc;
 		CAPTURE_LOCATION($$);
 	}
-	|
-	c:command commands-separator? space? {
-		MAKE_NODE(ret, EXPRESSIONS_NODE);
-		ret->first_child = c;
-		ret->last_child = c;
-		$$ = ret;
-		CAPTURE_LOCATION($$);
-	}
-	|
-	{
-		MAKE_NODE(ret, EXPRESSIONS_NODE);
-		$$ = ret;
-	}
+
+expressions-node = { MAKE_NODE(ret, EXPRESSIONS_NODE); $$ = ret; }
 
 commands-separator = newline_space | inline_space? [;] inline_space?
 items-separator = newline_space | inline_space? [,] space?

@@ -132,6 +132,7 @@
 * Fix `Arr(ArrLike)` returning a copy instead of the underlying array
 * Empty source (`compile("")`, an empty file) is now an empty program, not `CompileFail`
 * Fix `%(...)` and other subshell literals being a syntax error as a parameter pattern
+* Fix whitespace before the last line of source without a trailing newline being a syntax error (`echo a;` then `echo b` on the next line)
 * Fix `return`, `break` and `continue` inside method call arguments, named arguments, array and hash literals, assignments, string interpolation and `switch` arm values corrupting the stack
 * Fix `MatchSuccess` from a `RegExp` match dropping trailing capture groups that did not participate. They are now `null` in `matches` (and present in `positions`), like leading and middle ones. `matches`/`positions` length now always equals the pattern's group count + 1, which also affects `get(MatchSuccess, idx, dflt)` (now `null`, not `dflt`, for such a group) and positional captures after a `RegExp` in composite patterns.
 * Fix code constructs at the top level of a file (commands syntax).
