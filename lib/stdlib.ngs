@@ -411,7 +411,7 @@ F validate(val, param:Str, pattern) {
 TEST validate(5, 'x', Int) == 5
 TEST e = { validate('a', 'x', Int) }.assert(InvalidArgument); [e.message, e.val, e.pattern, e.param] == ["Invalid argument 'x', got 'a', expected Int", 'a', Int, 'x']
 TEST type T; { validate(T(), 'x', Int) }.assert(InvalidArgument).message == "Invalid argument 'x', got <T>, expected Int"
-TEST { validate('b', 'x', Pfx('a')) }.assert(InvalidArgument).message == "Invalid argument 'x', got 'b', expected <MustPfx a>"
+TEST { validate('b', 'x', Pfx('a')) }.assert(InvalidArgument).message == "Invalid argument 'x', got 'b', expected MustPfx('a')"
 TEST F pos(x) x > 0; { validate(-5, 'x', pos) }.assert(InvalidArgument).message == "Invalid argument 'x', got -5, expected to pass pos()"
 TEST { validate(-5, 'x', F pos(x) x > 0) }.assert(InvalidArgument).message == "Invalid argument 'x', got -5, expected to pass pos()"
 TEST { validate(-5, 'x', { A > 0 }) }.assert(InvalidArgument).message.starts_with("Invalid argument 'x', got -5, expected to pass the check at <test>:")
@@ -1201,6 +1201,10 @@ section "=~ Matching" {
 	doc Negation. Intended use - in pattern matching.
 	type Not
 	F init(n:Not, pattern) { n.pattern = pattern }
+
+	doc Convert to NGS code that would produce the pattern
+	doc %RET - Str
+	F code(n:Not) "Not(${code(n.pattern)})"
 
 	F =~(x, pattern) {
 		mc = MatchContext(x)
@@ -8288,6 +8292,10 @@ doc %RET - MustSfx
 F Sfx(val) MustSfx(val)
 
 F Str(s:SubSeq) "<${s.Type().name} ${s.val}>"
+
+doc Convert to NGS code that would produce the pattern
+doc %RET - Str
+F code(s:SubSeq) "${s.Type().name}(${code(s.val)})"
 
 doc Return string without the prefix. Throws InvalidArgument if pfx is MustPfx but s does not start with it.
 doc s - original string

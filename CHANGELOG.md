@@ -8,6 +8,7 @@
 * Add `ngs --test [--verbose] FILE...`, `test(Arr)`, `TestRun` and `TestLoadFail` - run the `Test`s of test files
 * Add `lower(Str)` and `upper(Str)` - ASCII case conversion
 * Add `CommandLineUsage(UserDefinedMethod)` - command line usage of a method
+* Add `code(Not)` and `code(SubSeq)` - NGS code for `Not`, `Pfx`, `Sfx` and `Ifx` patterns
 
 ### Fixes and improvements
 * Fix `myip()` - now uses `https://checkip.amazonaws.com`
