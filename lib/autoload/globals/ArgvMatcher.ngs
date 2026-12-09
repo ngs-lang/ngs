@@ -1,6 +1,6 @@
 ns {
 
-	global ArgvMatcher, init, (~), ParamsMatchY, ParamsMatchN, SwitchParseFail
+	global ArgvMatcher, init, (~), ParamsMatchY, ParamsMatchN, SwitchParseFail, CommandLineUsage, Str
 
 	type _MatchedParam(FullBox)
 	type _UnmatchedParam(EmptyBox)
@@ -165,6 +165,48 @@ ns {
 		ParamsMatchY(args.map(get), kwargs)
 	}
 
+	# --- Usage ---
+
+	doc Command line usage of a method
+	type CommandLineUsage
+
+	doc %EX - CommandLineUsage(F(n:Int, verbose:Bool=false) 7).Str()  # N [--verbose]
+	F init(u:CommandLineUsage, m:UserDefinedMethod) u.method = m
+
+	F _placeholder(p:MethodParam) p.name.replace(/[a-z0-9][A-Z]/, F(s) "${s[0]}_${s[1]}").upper()
+	F _switch_name(p:MethodParam) p.name.replace('_', '-')
+	F _switch(p:MethodParam) "--${_switch_name(p)}"
+
+	F _usage(p:RequiredMethodParam) _placeholder(p)
+	F _usage(p:RequiredMethodParam) { guard p.type is Str; p.type }
+	F _usage(p:OptionalMethodParam) "[${_placeholder(p)}]"
+	F _usage(p:OptionalMethodParam) { guard p.type == Bool; "[${_switch(p)}]" }
+	F _usage(p:OptionalMethodParam) { guard p.type == Bool and p.dflt == true; "[--no-${_switch_name(p)}]" }
+	F _usage(p:ArrSplatMethodParam) "[${_placeholder(p)} ...]"
+	F _usage(p:HashSplatMethodParam) '[--KEY VALUE ...]'
+
+	F _switch_usage(p:MethodParam) _usage(p)
+	F _switch_usage(p:RequiredMethodParam) "${_switch(p)} ${_placeholder(p)}"
+	F _switch_usage(p:RequiredMethodParam) { guard p.type == Bool; _switch(p) }
+	F _switch_usage(p:OptionalMethodParam) "[${_switch(p)} ${_placeholder(p)}]"
+	F _switch_usage(p:OptionalMethodParam) { guard p.type == Bool; _usage(p) }
+
+	# Optional Fun parameters can not come from the command line
+	F _params(u:CommandLineUsage) params(u.method).map(MethodParam).reject(F(p) p is OptionalMethodParam and p.type == Fun)
+
+	doc %RET - Str, e.g. N [NAME] [--verbose] [REST ...] [--KEY VALUE ...]
+	F Str(u:CommandLineUsage) _params(u).map(_usage).join(' ')
+
+	doc Method with ArgvMatcher('positionals', ...)
+	F Str(u:CommandLineUsage) {
+		positionals = try u.method.meta().ArgvMatcher.positionals
+		guard positionals
+		_params(u).map(F(p) {
+			p.name == positionals returns "[${_placeholder(p)} ...]"
+			_switch_usage(p)
+		}).join(' ')
+	}
+
 	TEST ArgvMatcher; (["--b", "B", "A", "C"] ~ F(a,b,c) 7).args == %[A B C]
 	TEST ArgvMatcher; (["--b", "B", "A", "C", "D"] ~ F(a,b,c) 7) is ParamsMatchN
 	TEST ArgvMatcher; (["--b", "B", "A", "C", "D"] ~ F(a,b,c, *d) 7).args == %[A B C D]
@@ -179,4 +221,6 @@ ns {
 	TEST ArgvMatcher; (["--a-b"] ~ F(a_b:Bool=false) 7).kwargs == {"a_b": true}
 	TEST ArgvMatcher; (["--a-b", "X"] ~ F(**kw) 7).kwargs == {"a_b": "X"}
 	TEST ArgvMatcher; assert(["--name"] ~ F(name:Str) 7, ParamsMatchN, "switch without its value"); true
+	TEST assert(CommandLineUsage(F('db', maxCount:Int, dry_run:Str='x', verbose:Bool=false, color:Bool=true, prepare:Fun=null, *rest, **kw) 7).Str(), 'db MAX_COUNT [DRY_RUN] [--verbose] [--no-color] [REST ...] [--KEY VALUE ...]', 'usage line'); true
+	TEST assert(CommandLineUsage(ArgvMatcher('positionals', 'files') do F(files, dry_run, force:Bool, verbose:Bool=false) 7).Str(), '[FILES ...] --dry-run DRY_RUN --force [--verbose]', 'usage line with positionals'); true
 }

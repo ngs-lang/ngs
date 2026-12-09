@@ -7,6 +7,7 @@
 * Add `recursive`, `follow_symlinks` and `descend` parameters to `dir(Str, Fun)`, and `DirEntry` - recursive directory listing
 * Add `ngs --test [--verbose] FILE...`, `test(Arr)`, `TestRun` and `TestLoadFail` - run the `Test`s of test files
 * Add `lower(Str)` and `upper(Str)` - ASCII case conversion
+* Add `CommandLineUsage(UserDefinedMethod)` - command line usage of a method
 
 ### Fixes and improvements
 * Fix `myip()` - now uses `https://checkip.amazonaws.com`

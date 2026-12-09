@@ -9705,6 +9705,8 @@ section "Loading code" {
 		# Not exposing _global_name_to_autoload_file as use cases are not clear yet.
 		# Also, it's probably better to expose an API and not the data.
 		_global_name_to_autoload_file = %{
+			CommandLineUsage    ArgvMatcher
+
 			InMemoryCache       Cache
 			OnDiskCache         Cache
 
