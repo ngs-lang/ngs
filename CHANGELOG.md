@@ -8,6 +8,7 @@
 * Add `ngs --test [--verbose] FILE...`, `test(Arr)`, `TestRun` and `TestLoadFail` - run the `Test`s of test files
 
 ### Fixes and improvements
+* Fix `myip()` - now uses `https://checkip.amazonaws.com`
 * Fix `FieldNotFound` from `.(c_sockaddr, Str)`, `.(c_sockaddr_un, Str)` and `.(c_sockaddr_in, Str)` having no `backtrace`
 * Fix segfault in `pmap()`, `ptimes()` and `parallel()` under load
 * Fix memory corruption in `push()` after `arr[range] = other_arr`

@@ -6946,7 +6946,7 @@ F fetch(filename:Str, decode_hints:Hash={}) {
 
 # TODO: think about protocols support, programs support (wget, curl, ...) and refactor
 doc Fetch HTTP(S) file and decode() it
-doc %EX - fetch('https://api.myip.com')  # Data structure, the parsed JSON
+doc %EX - fetch('https://example.com/data.json')  # Data structure, the parsed JSON
 F fetch(url:Str, decode_hints:Hash={}) {
 	guard url ~ /^(https?):\/\//i
 	decode(`curl -s $url`, decode_hints + {'url': url})
@@ -9573,8 +9573,11 @@ section "Networking" {
 	TEST s = socket(C_PF_INET, C_SOCK_STREAM); r = c_getsockopt(s, C_SOL_SOCKET, C_SO_TYPE); c_close(s); r == [0, C_SOCK_STREAM]
 	TEST s = socket(C_PF_INET, C_SOCK_STREAM); bind(s, c_sockaddr_in("127.0.0.1", 0)); listen(s, 1); c = socket(C_PF_INET, C_SOCK_STREAM); connect(c, getsockname(s)); r = c_accept(s); ok = r[0] >= 0 and r[1].sin_port == getsockname(c).sin_port; c_close(r[0]); c_close(c); c_close(s); ok
 
+	doc Get the public IPv4 address of this machine from https://checkip.amazonaws.com
+	doc %RET - IPAddr
+	doc %EX - myip()  # <IPAddr 1.2.3.4>
 	F myip() {
-		fetch('https://api.myip.com').ip.IPAddr()
+		`line: curl -sSf -m 30 https://checkip.amazonaws.com`.IPAddr()
 	}
 }
 
