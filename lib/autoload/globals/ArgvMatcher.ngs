@@ -31,6 +31,14 @@ ns {
 
 	# --- "~" matcher ---
 
+	F _mismatch(t) {
+		s = try code(t) catch(e:MethodNotFound) null
+		if s "does not match $s" else "is not valid"
+	}
+	F _mismatch(t:Type) "is not ${t.name}"
+	F _positional_mismatch(p:MethodParam, arg:Str) "${_placeholder(p)}: '${arg}' ${_mismatch(p.type)}"
+	F _positional_mismatch(p:MethodParam, arg:Str) { guard p.type is Str; "expected ${p.type}, got '${arg}'" }
+
 	# TODO: *args, **kwargs
 	doc Please do not use directly!
 	doc Tries to match command line arguments with closure parameters.
@@ -63,7 +71,7 @@ ns {
 
 		F next_arg() {
 			argv_iter returns argv_iter.next()
-			b.return(ParamsMatchN().set('message', "Parameter '${param_name}' was not followed by parameter value"))
+			b.return(ParamsMatchN().set('message', "${arg} needs a value"))
 		}
 
 		accepting_named_arguments = true
@@ -93,12 +101,12 @@ ns {
 				if param_name not in mp {
 					if mp.hash_splat() {
 						if negated {
-							return ParamsMatchN().set('message', "Parameter '${param_name}' is not a boolean (has unknown type due to kwargs) but used with 'no-'")
+							return ParamsMatchN().set('message', "${arg}: ${negated.after} is not a yes/no option")
 						}
 						kwargs[param_name] = next_arg()
 						continue
 					} else {
-						return ParamsMatchN().set('message', "Unknown parameter '${param_name}'")
+						return ParamsMatchN().set('message', "unknown option ${arg}")
 					}
 				}
 
@@ -106,13 +114,13 @@ ns {
 					set_match(not(negated))
 				} else {
 					if negated {
-						return ParamsMatchN().set('message', "Parameter '${param_name}' is not a boolean but used with 'no-'")
+						return ParamsMatchN().set('message', "${arg}: ${negated.after} is not a yes/no option")
 					}
-					arg = next_arg()
+					value = next_arg()
 					try {
-						set_match(arg.decode(mp[param_name].type))
+						set_match(value.decode(mp[param_name].type))
 					} catch(e) {
-						b.return(ParamsMatchN().set('message', "Failed to decode parameter ${mp[param_name].name} - type or pattern mismatch"))
+						b.return(ParamsMatchN().set('message', "${arg}: '${value}' ${_mismatch(mp[param_name].type)}"))
 
 					}
 				}
@@ -122,7 +130,8 @@ ns {
 			}
 		}
 
-		if (param_name = try udm.meta().ArgvMatcher.positionals) {
+		positionals_param = try udm.meta().ArgvMatcher.positionals
+		if (param_name = positionals_param) {
 			debug("ARGV_MATCHER", "Positionals go to specified parameter positionals=${positionals} parameter=${param_name}")
 			set_match(positionals)
 			positionals = []
@@ -142,14 +151,14 @@ ns {
 					args.push(_MatchedParam(arg))
 					return null
 				} else {
-					b.return(ParamsMatchN().set('message', "Too many arguments"))
+					b.return(ParamsMatchN().set('message', "unexpected argument '${arg}'"))
 				}
 			}
 			debug("ARGV_MATCHER", "Setting matched args idx=$idx arg=$arg type-to-convert-to=${mp[idx].type}")
 			try {
 				v = arg.decode(mp[idx].type)
 			} catch(e) {
-				b.return(ParamsMatchN().set('message', "Failed to decode parameter ${mp[idx].name} - type or pattern mismatch"))
+				b.return(ParamsMatchN().set('message', _positional_mismatch(mp[idx], arg)))
 
 			}
 			args[idx] = _MatchedParam(v)
@@ -158,7 +167,8 @@ ns {
 		for(i;args.len()) {
 			args[i] continues
 			p = mp[i]
-			return ParamsMatchN().set('message', "Parameter '${p.name}' missing")
+			name = if positionals_param then _switch(p) else _usage(p)
+			return ParamsMatchN().set('message', "missing ${name}")
 		}
 
 		debug("ARGV_MATCHER", "Matched argv=${argv} udm=${udm}")
@@ -223,4 +233,9 @@ ns {
 	TEST ArgvMatcher; assert(["--name"] ~ F(name:Str) 7, ParamsMatchN, "switch without its value"); true
 	TEST assert(CommandLineUsage(F('db', maxCount:Int, dry_run:Str='x', verbose:Bool=false, color:Bool=true, prepare:Fun=null, *rest, **kw) 7).Str(), 'db MAX_COUNT [DRY_RUN] [--verbose] [--no-color] [REST ...] [--KEY VALUE ...]', 'usage line'); true
 	TEST assert(CommandLineUsage(ArgvMatcher('positionals', 'files') do F(files, dry_run, force:Bool, verbose:Bool=false) 7).Str(), '[FILES ...] --dry-run DRY_RUN --force [--verbose]', 'usage line with positionals'); true
+	TEST ArgvMatcher; assert((['x'] ~ F(n:Int) 7).message, "N: 'x' is not Int", 'type mismatch'); true
+	TEST ArgvMatcher; assert((['x'] ~ F(v:AnyOf('latest', Int)) 7).message, "V: 'x' does not match AnyOf('latest', Int)", 'pattern mismatch'); true
+	TEST ArgvMatcher; assert((['x'] ~ F(x:AnyOf(Int, 1..3)) 7).message, "X: 'x' is not valid", 'pattern without code()'); true
+	TEST ArgvMatcher; assert((['x'] ~ F('db') 7).message, "expected db, got 'x'", 'literal word mismatch'); true
+	TEST ArgvMatcher; assert(([] ~ F('db', name) 7).message, 'missing db', 'missing literal word as in the usage line'); true
 }
