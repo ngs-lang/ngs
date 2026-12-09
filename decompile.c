@@ -72,8 +72,12 @@ void decompile(const char *buf, const size_t start, const size_t end) {
 				idx += str_len;
 				break;
 		}
-		if(opcode <= sizeof(opcodes_names) / sizeof(char *)) {
+		if(opcode < sizeof(opcodes_names) / sizeof(char *)) {
 			printf("DECOMPILE [%04zu] %s%s\n", orig_idx, opcodes_names[opcode], info_buf);
+		} else {
+			printf("DECOMPILE [%04zu] <unknown opcode %u>\n", orig_idx, (unsigned)opcode);
+			// Operand length is unknown, the rest can not be decoded
+			break;
 		}
 	}
 	fflush(stdout);
