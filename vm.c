@@ -344,8 +344,13 @@ METHOD_RESULT native_false METHOD_PARAMS {
 
 METHOD_RESULT native_plus_arr_arr METHOD_PARAMS {
 	*result = make_array(ARG_LEN(0) + ARG_LEN(1));
-	memcpy(ARRAY_ITEMS(*result)+0, ARG_DATA_PTR(0), sizeof(VALUE)*ARG_LEN(0));
-	memcpy(ARRAY_ITEMS(*result)+ARG_LEN(0), OBJ_DATA_PTR(argv[1]), sizeof(VALUE)*ARG_LEN(1));
+	// Skip zero-length copies: an empty array's items may be NULL, and memcpy() with NULL is undefined behaviour even for length 0
+	if(ARG_LEN(0)) {
+		memcpy(ARRAY_ITEMS(*result)+0, ARG_DATA_PTR(0), sizeof(VALUE)*ARG_LEN(0));
+	}
+	if(ARG_LEN(1)) {
+		memcpy(ARRAY_ITEMS(*result)+ARG_LEN(0), OBJ_DATA_PTR(argv[1]), sizeof(VALUE)*ARG_LEN(1));
+	}
 	return METHOD_OK;
 }
 
