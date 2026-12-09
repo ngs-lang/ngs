@@ -4,13 +4,14 @@ type InvalidCommandLineArguments(InvalidArgument)
 doc Internal method. Please do not use.
 doc Tries to run c if it matches argv.
 doc Calls b.return() with result from c().
+doc %RET - ParamsMatchN with .callable, and .cause (MethodNotFound) when c rejects the arguments
 F bootstrap_try_method(c:UserDefinedMethod, argv:Arr, b:Block) {
 	debug('bootstrap', "Trying candidate method $c")
 	try {
 		m = argv ~ c
 		if not(m) {
 			debug('bootstrap', "Trying candidate method ${c} - no match before calling")
-			return
+			return m.set(callable=c)
 		}
 		debug('bootstrap', "Trying candidate method ${c} - matched, will call")
 		v = c(*m.args, **m.kwargs)
@@ -18,26 +19,41 @@ F bootstrap_try_method(c:UserDefinedMethod, argv:Arr, b:Block) {
 	} catch(mnf:MethodNotFound) {
 		guard mnf.callable === c
 		debug('bootstrap', "Trying candidate method ${c} - no match after calling")
+		ParamsMatchN().set(message='arguments rejected by the script', callable=c, cause=mnf)
 	}
 }
 
 doc Internal method. Please do not use.
 doc Find and invoke a method that matches the passed (command line) arguments.
 doc Called by bootstrapper.
-F bootstrap_invoke(callable:Fun, argv:Arr) block b {
+doc invocation - How the program was invoked, e.g. ['./tool.ngs']
+F bootstrap_invoke(callable:Fun, argv:Arr, invocation:Arr) block b {
 	debug('bootstrap', "In bootstrap_invoke()")
 
-	ematch callable {
+	reasons = ematch callable {
 		MultiMethod {
 			candidate_callables = callable.Arr().reverse()
 			debug('bootstrap', "Candidate callable() functions: $candidate_callables")
-			candidate_callables.each(bootstrap_try_method(X, argv, b))
+			candidate_callables.map(bootstrap_try_method(X, argv, b))
 		}
 		Fun {
-			bootstrap_try_method(callable, argv, b)
+			[bootstrap_try_method(callable, argv, b)]
 		}
 	}
 
-	throw InvalidCommandLineArguments("Command line arguments are invalid.")
+	throw InvalidCommandLineArguments("Command line arguments are invalid.").set(reasons=reasons, invocation=invocation)
 
 }
+
+doc Format InvalidCommandLineArguments exception message: the candidates and why each does not match
+doc %RET - Lines
+F exception_specific_message(e:InvalidCommandLineArguments) {
+	guard 'reasons' in e
+	Lines(['Command line arguments are invalid:'] + e.reasons.reverse().flat_map(F(r) [
+		'  ' + (e.invocation + [CommandLineUsage(r.callable).Str()]).filter().join(' ')
+		"    ${r.message}"
+	]))
+}
+
+TEST F f(n:Int) 1; F f(s:Str) { guard s == 'x'; 2 }; e = try bootstrap_invoke(f, ['y'], []) catch(e:InvalidCommandLineArguments) e; assert(e.reasons.map(F(r) 'cause' in r), [true, false], 'guard rejection has cause'); true
+TEST F f(n:Int) 1; F f(s:Str) { guard s == 'x'; 2 }; e = try bootstrap_invoke(f, ['abc'], ['./count.ngs']) catch(e:InvalidCommandLineArguments) e; assert(exception_specific_message(e), ['Command line arguments are invalid:', '  ./count.ngs N', "    N: 'abc' is not Int", '  ./count.ngs S', '    arguments rejected by the script'], 'candidates in definition order with reasons'); true

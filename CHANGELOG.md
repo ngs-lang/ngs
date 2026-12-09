@@ -11,6 +11,7 @@
 * Add `code(Not)` and `code(SubSeq)` - NGS code for `Not`, `Pfx`, `Sfx` and `Ifx` patterns
 
 ### Fixes and improvements
+* Show why the command line arguments are invalid
 * Fix a multi-line exception message breaking the uncaught exception box
 * Fix `myip()` - now uses `https://checkip.amazonaws.com`
 * Fix `FieldNotFound` from `.(c_sockaddr, Str)`, `.(c_sockaddr_un, Str)` and `.(c_sockaddr_in, Str)` having no `backtrace`

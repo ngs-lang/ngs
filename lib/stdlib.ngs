@@ -8941,7 +8941,7 @@ F print_exception(e:Exception, level:Int = 0, parent:Exception = null, echo=echo
 
 	err("Exception of type ${e.Type().name} occurred")
 
-	info_keys = h.keys() - %[backtrace cause]
+	info_keys = h.keys() - %[backtrace cause reasons invocation]
 
 	info_keys.each(F (k) {
 		out = inspect(h[k]) tor Lines(["Info: $k - (Failed to inspect)"])
@@ -9996,6 +9996,7 @@ section "Bootstrap" {
 				code_to_run = "{\n${ARGV.shift(default_code)}\n}"
 				debug('bootstrap', "Got $sw switch, using command line provided code")
 				fname = "<command line ${sw} switch>"
+				invocation = ['ngs', sw, 'CODE']
 
 				global global_not_found_handler
 				F global_not_found_handler(name:Str) {
@@ -10009,13 +10010,16 @@ section "Bootstrap" {
 			debug('bootstrap', 'No -e switch was passed, will load the program from a file')
 			fname = ARGV.shift(null)
 			if fname {
+				invocation = [fname]
 				if fname == '.' {
 					fname = './ngsfile'
+					invocation = ['ngs', '.']
 				}
 				ARGV0 = fname
 				code_to_run = read(fname)
 			} else {
 				fname = '<builtin-cli-loader>'
+				invocation = ['ngs']
 				code_to_run = 'require("cli.ngs")'
 			}
 		}
@@ -10032,10 +10036,10 @@ section "Bootstrap" {
 			result = econd {
 				result is Namespace {
 
-					F run_namespace(namespace:Namespace, argv:Arr, top_level=false) block b {
+					F run_namespace(namespace:Namespace, argv:Arr, invocation:Arr, top_level=false) block b {
 						if 'main' in namespace {
 							try {
-								b.return(bootstrap_invoke(namespace::main, argv))
+								b.return(bootstrap_invoke(namespace::main, argv, invocation))
 							} catch(e:InvalidCommandLineArguments) {
 								guard argv
 							}
@@ -10049,13 +10053,13 @@ section "Bootstrap" {
 						debug('bootstrap', "bootstrap(): subcommand ${subcommand} argv ${argv}")
 						not(subcommand in namespace) throws InvalidCommandLineArguments("Subcommand ${subcommand} not found").set(subcommand=subcommand, subcommands=list_subcommands())
 						target = namespace[subcommand]
-						target is Namespace returns run_namespace(target, a)
+						target is Namespace returns run_namespace(target, a, invocation + [subcommand])
 						target is not Fun throws InvalidCommandLineArguments("${subcommand} is not a method").set(subcommand=subcommand)
-						bootstrap_invoke(target, a).tap(echo_cli)
+						bootstrap_invoke(target, a, invocation + [subcommand]).tap(echo_cli)
 					}
 
 					# Top level is special - missing ARGV is not an exception
-					run_namespace(result, ARGV, true)
+					run_namespace(result, ARGV, invocation, true)
 				}
 				main is MultiMethod {
 					F in_main_file(m) m.ip().resolve_instruction_pointer().file == fname
@@ -10065,13 +10069,13 @@ section "Bootstrap" {
 						warn("'main' method was defined in non-main file. That is probably a bug. Continuing anyway.")
 					}
 					if m {
-						bootstrap_invoke(m, ARGV)
+						bootstrap_invoke(m, ARGV, invocation)
 					} else {
 						result
 					}
 				}
 				main is Fun {
-					bootstrap_invoke(main, ARGV)
+					bootstrap_invoke(main, ARGV, invocation)
 				}
 				true {
 					throw MainFail("'main' must be a Namespace, MultiMethod or a Fun, not ${main.Type().name}").set('value', main)
