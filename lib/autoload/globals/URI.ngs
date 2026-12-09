@@ -639,8 +639,6 @@ ns {
 		doc RFC 8141 §3.1 URN-equivalence
 		doc %RET - Bool
 		F ==(a:URN, b:URN) {
-			F lower(s:Str) s.replace(/[A-Z]/, F(c) chr(ord(c) + 32))
-			F upper(s:Str) s.replace(/[a-z]/, F(c) chr(ord(c) - 32))
 			F key(u:URN) [lower(u.scheme), lower(u.nid), u.nss.replace(/%[0-9A-Fa-f]{2}/, upper)]
 			key(a) == key(b)
 		}

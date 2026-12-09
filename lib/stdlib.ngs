@@ -5264,6 +5264,14 @@ section "Strings and characters" {
 	doc Trim whitespace
 	F trim(s:Str) s - /^[[:space:]]*/ - /[[:space:]]*$/
 
+	doc Lower case, ASCII letters only
+	doc %EX - "AbC-1".lower()  # "abc-1"
+	F lower(s:Str) s.replace(/[A-Z]/, F(c) chr(ord(c) + 32))
+
+	doc Upper case, ASCII letters only
+	doc %EX - "aBc-1".upper()  # "ABC-1"
+	F upper(s:Str) s.replace(/[a-z]/, F(c) chr(ord(c) - 32))
+
 	doc Repeat string n times
 	doc %EX - "abc" * 3  # "abcabcabc"
 	F *(s:Str, n:Int) ([s]*n).join('')
