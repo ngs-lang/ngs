@@ -346,7 +346,7 @@ block _ {
 		label = if level 'Cause: ' else ''
 		echo("  " * level + label + e.Type().name)
 		details_pfx = "  " * (level + 1)
-		exception_specific_message(e).flat_map(lines).each(F(line) echo(details_pfx + line))
+		exception_specific_message(e).each(F(line) echo(details_pfx + line))
 		echo_assert_details(e, details_pfx)
 		locations = e.backtrace.frames.map(F(frame) frame.ip.resolve_instruction_pointer()).filter({'file': test_file})
 		if locations {

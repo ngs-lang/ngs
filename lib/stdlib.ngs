@@ -8793,7 +8793,7 @@ F exception_specific_message(e:Exception) {
 doc Format exception message for any exception that has .message
 F exception_specific_message(e:Exception) {
 	guard e.has('message')
-	e.message.ensure(Lines)
+	Lines(e.message)
 }
 
 doc Format CompileFail exception message
@@ -8875,8 +8875,7 @@ F exception_specific_message(knf:KeyNotFound) {
 }
 
 F exception_specific_message(re:ResultsException) {
-	Lines([
-		"Some of the computations failed: ${re.message}"
+	Lines("Some of the computations failed: ${re.message}") + Lines([
 		"Total computations: ${re.results.len()}"
 		"Succeeded: ${re.results.count(Success)}"
 		"Failed: ${re.results.count(Failure)}"
@@ -8884,8 +8883,7 @@ F exception_specific_message(re:ResultsException) {
 }
 
 F exception_specific_message(re:FailuresException) {
-	Lines([
-		"Some of the computations failed: ${re.message}"
+	Lines("Some of the computations failed: ${re.message}") + Lines([
 		"Total computations: ${re.succeeded + re.failed}"
 		"Succeeded: ${re.succeeded}"
 		"Failed: ${re.failed}"
