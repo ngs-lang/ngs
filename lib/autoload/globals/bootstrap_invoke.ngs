@@ -45,6 +45,9 @@ F bootstrap_invoke(callable:Fun, argv:Arr, invocation:Arr) block b {
 
 }
 
+doc Fields shown by exception_specific_message()
+F print_exception_skip_fields(e:InvalidCommandLineArguments) super(e) + %[message reasons invocation]
+
 doc Format InvalidCommandLineArguments exception message: the candidates and why each does not match
 doc %RET - Lines
 F exception_specific_message(e:InvalidCommandLineArguments) {

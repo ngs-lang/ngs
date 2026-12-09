@@ -8920,6 +8920,10 @@ F init(lines:Lines, backtrace:Backtrace, parent_backtrace=null) {
 	})
 }
 
+doc Fields that print_exception() does not list under Info
+doc %RET - Arr
+F print_exception_skip_fields(e:Exception) %[backtrace cause]
+
 doc Print exception to stderr. Uses inspect().
 doc level - indentation level to use (two spaces for each level)
 doc parent - parent exception if print_exception() was called for .cause exception
@@ -8941,7 +8945,7 @@ F print_exception(e:Exception, level:Int = 0, parent:Exception = null, echo=echo
 
 	err("Exception of type ${e.Type().name} occurred")
 
-	info_keys = h.keys() - %[backtrace cause reasons invocation]
+	info_keys = h.keys() - print_exception_skip_fields(e)
 
 	info_keys.each(F (k) {
 		out = inspect(h[k]) tor Lines(["Info: $k - (Failed to inspect)"])
