@@ -1,6 +1,6 @@
 ns {
 
-	global ArgvMatcher, init, (~), ParamsMatchY, ParamsMatchN, SwitchParseFail, CommandLineUsage, Str
+	global ArgvMatcher, init, (~), ParamsMatchY, ParamsMatchN, SwitchParseFail, CommandLineUsage, NamespaceUsage, Str
 
 	type _MatchedParam(FullBox)
 	type _UnmatchedParam(EmptyBox)
@@ -177,7 +177,7 @@ ns {
 
 	# --- Usage ---
 
-	doc Command line usage of a method
+	doc Command line usage
 	type CommandLineUsage
 
 	doc %EX - CommandLineUsage(F(n:Int, verbose:Bool=false) 7).Str()  # N [--verbose]
@@ -216,6 +216,12 @@ ns {
 			_switch_usage(p)
 		}).join(' ')
 	}
+
+	doc Command line usage of a namespace
+	type NamespaceUsage(CommandLineUsage)
+	F init(u:NamespaceUsage, ns:Namespace) u.namespace = ns
+	F CommandLineUsage(ns:Namespace) NamespaceUsage(ns)
+	F Str(u:NamespaceUsage) 'SUBCOMMAND ...'
 
 	TEST ArgvMatcher; (["--b", "B", "A", "C"] ~ F(a,b,c) 7).args == %[A B C]
 	TEST ArgvMatcher; (["--b", "B", "A", "C", "D"] ~ F(a,b,c) 7) is ParamsMatchN

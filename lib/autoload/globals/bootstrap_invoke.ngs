@@ -2,6 +2,7 @@
 type InvalidCommandLineArguments(InvalidArgument)
 
 doc Internal method. Please do not use.
+doc %STATUS - internal
 doc Tries to run c if it matches argv.
 doc Calls b.return() with result from c().
 doc %RET - ParamsMatchN with .callable, and .cause (MethodNotFound) when c rejects the arguments
@@ -24,6 +25,7 @@ F bootstrap_try_method(c:UserDefinedMethod, argv:Arr, b:Block) {
 }
 
 doc Internal method. Please do not use.
+doc %STATUS - internal
 doc Find and invoke a method that matches the passed (command line) arguments.
 doc Called by bootstrapper.
 doc invocation - How the program was invoked, e.g. ['./tool.ngs']
@@ -45,8 +47,43 @@ F bootstrap_invoke(callable:Fun, argv:Arr, invocation:Arr) block b {
 
 }
 
+doc Internal method. Please do not use.
+doc %STATUS - internal
+doc Run the namespace's main or the subcommand that matches the passed (command line) arguments.
+doc Called by bootstrapper.
+doc top_level - Missing argv with no main returns the namespace
+F bootstrap_invoke(namespace:Namespace, argv:Arr, invocation:Arr, top_level=false) block b {
+	main_reasons = []
+	if 'main' in namespace {
+		try {
+			b.return(bootstrap_invoke(namespace::main, argv, invocation))
+		} catch(e:InvalidCommandLineArguments) {
+			guard argv
+			main_reasons = e.reasons
+		}
+	}
+	not(argv) and top_level returns namespace
+
+	subcommands = namespace.filterv(AnyOf(Fun, Namespace)).keys().reject('main').sort()
+	F invalid(message:Str) {
+		reasons = main_reasons
+		if subcommands {
+			reasons = [ParamsMatchN().set(message="${message}; one of: ${subcommands.join(', ')}", callable=namespace)] + reasons
+		}
+		InvalidCommandLineArguments("Command line arguments are invalid.").set(reasons=reasons, invocation=invocation, subcommands=subcommands)
+	}
+	not(argv) throws invalid('missing SUBCOMMAND')
+	a = argv.copy()
+	subcommand = a.shift()
+	debug('bootstrap', "bootstrap_invoke(): subcommand ${subcommand} argv ${argv}")
+	target = namespace.get(subcommand)
+	target !~ AnyOf(Fun, Namespace) throws invalid("unknown subcommand '${subcommand}'").set(subcommand=subcommand)
+	target is Namespace returns bootstrap_invoke(target, a, invocation + [subcommand])
+	bootstrap_invoke(target, a, invocation + [subcommand]).tap(echo_cli)
+}
+
 doc Fields shown by exception_specific_message()
-F print_exception_skip_fields(e:InvalidCommandLineArguments) super(e) + %[message reasons invocation]
+F print_exception_skip_fields(e:InvalidCommandLineArguments) super(e) + %[message reasons invocation subcommand subcommands]
 
 doc Format InvalidCommandLineArguments exception message: the candidates and why each does not match
 doc %RET - Lines
@@ -60,3 +97,5 @@ F exception_specific_message(e:InvalidCommandLineArguments) {
 
 TEST F f(n:Int) 1; F f(s:Str) { guard s == 'x'; 2 }; e = try bootstrap_invoke(f, ['y'], []) catch(e:InvalidCommandLineArguments) e; assert(e.reasons.map(F(r) 'cause' in r), [true, false], 'guard rejection has cause'); true
 TEST F f(n:Int) 1; F f(s:Str) { guard s == 'x'; 2 }; e = try bootstrap_invoke(f, ['abc'], ['./count.ngs']) catch(e:InvalidCommandLineArguments) e; assert(exception_specific_message(e), ['Command line arguments are invalid:', '  ./count.ngs N', "    N: 'abc' is not Int", '  ./count.ngs S', '    arguments rejected by the script'], 'candidates in definition order with reasons'); true
+TEST n = ns { F main(n:Int) 1; F db() 2 }; e = try bootstrap_invoke(n, ['x'], ['./t.ngs']) catch(e:InvalidCommandLineArguments) e; assert(exception_specific_message(e).join('\n'), /(?s)is not Int.*unknown subcommand 'x'; one of: db/, "main's reasons and unknown subcommand"); true
+TEST n = ns { F db() 2 }; e = try bootstrap_invoke(n, [], ['./t.ngs', 'g']) catch(e:InvalidCommandLineArguments) e; assert(exception_specific_message(e).join('\n'), /(?s)g SUBCOMMAND.*missing SUBCOMMAND; one of: db/, 'missing subcommand'); true

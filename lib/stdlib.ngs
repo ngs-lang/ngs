@@ -9716,6 +9716,7 @@ section "Loading code" {
 		# Also, it's probably better to expose an API and not the data.
 		_global_name_to_autoload_file = %{
 			CommandLineUsage    ArgvMatcher
+			NamespaceUsage      ArgvMatcher
 
 			InMemoryCache       Cache
 			OnDiskCache         Cache
@@ -10039,31 +10040,7 @@ section "Bootstrap" {
 
 			result = econd {
 				result is Namespace {
-
-					F run_namespace(namespace:Namespace, argv:Arr, invocation:Arr, top_level=false) block b {
-						if 'main' in namespace {
-							try {
-								b.return(bootstrap_invoke(namespace::main, argv, invocation))
-							} catch(e:InvalidCommandLineArguments) {
-								guard argv
-							}
-						}
-						not(argv) and top_level returns namespace
-
-						F list_subcommands() namespace.filterv(AnyOf(Fun, Namespace)).keys().sort()
-						not(argv) throws InvalidCommandLineArguments("Subcommand not specified").set(subcommands=list_subcommands())
-						a = argv.copy()
-						subcommand = a.shift()
-						debug('bootstrap', "bootstrap(): subcommand ${subcommand} argv ${argv}")
-						not(subcommand in namespace) throws InvalidCommandLineArguments("Subcommand ${subcommand} not found").set(subcommand=subcommand, subcommands=list_subcommands())
-						target = namespace[subcommand]
-						target is Namespace returns run_namespace(target, a, invocation + [subcommand])
-						target is not Fun throws InvalidCommandLineArguments("${subcommand} is not a method").set(subcommand=subcommand)
-						bootstrap_invoke(target, a, invocation + [subcommand]).tap(echo_cli)
-					}
-
-					# Top level is special - missing ARGV is not an exception
-					run_namespace(result, ARGV, invocation, true)
+					bootstrap_invoke(result, ARGV, invocation, true)
 				}
 				main is MultiMethod {
 					F in_main_file(m) m.ip().resolve_instruction_pointer().file == fname
