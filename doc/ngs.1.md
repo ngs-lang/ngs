@@ -67,7 +67,7 @@ The exit code is whatever the running code (*script_name* or *expression*) retur
 * `T` (a user-defined type) - The exit code can be customized by `ExitCode(x:T)` method.
 * Anything else, including user-defined types without `ExitCode(x:T)` method will result 0.
 
-In case of an uncaught exception, the exit code is 240. In cases where additional errors were encountered during exiting, the exit codes will be greater than 240, [ngslang(1)](ngslang.1.md) has specific information on that.
+In case of an uncaught exception, the exit code is 240. Invalid command line arguments exit with 2. In cases where additional errors were encountered during exiting, the exit codes will be greater than 240, [ngslang(1)](ngslang.1.md) has specific information on that.
 
 **--test** exits with 0 when all tests pass, 1 when any fails, 2 when a test file fails to load or has no tests.
 
@@ -77,7 +77,7 @@ In case of an uncaught exception, the exit code is 240. In cases where additiona
 * `NGS_BOOTSTRAP` points to the bootstrap NGS file. On NGS startup this file is always run. Defaults to built-in stdlib with bootstrapper.
 * `NGS_BOOTSTRAP_DEBUG` - if defined, show **bootstrap.ngs** debugging information.
 * `NGS_PATH` (defaults to `$HOME/.ngs:/usr/local/etc/ngs:/usr/local/lib/ngs:/etc/ngs:/usr/lib/ngs`) - location of the **autoload** directory. Files are automatically loaded from this directory when an undefined global variable is used.
-* `NGS_EXIT_BACKTRACE` - print backtrace when `exit()` is called.
+* `NGS_EXIT_BACKTRACE` - print backtrace when `exit()` is called or the command line arguments are invalid.
 * `NGS_WARN_BACKTRACE` - print backtrace when `warn()` is called. Prints only unique backtraces.
 * `NGS_ERROR_BACKTRACE` - print backtrace when `error()` is called. Prints only unique backtraces.
 

@@ -151,7 +151,7 @@ ns {
 					args.push(_MatchedParam(arg))
 					return null
 				} else {
-					b.return(ParamsMatchN().set('message', "unexpected argument '${arg}'"))
+					b.return(ParamsMatchN().set(message="unexpected argument '${arg}'", argument=arg))
 				}
 			}
 			debug("ARGV_MATCHER", "Setting matched args idx=$idx arg=$arg type-to-convert-to=${mp[idx].type}")

@@ -2149,6 +2149,7 @@ Built in methods of `ExitCode` do the following conversion:
 * `false` - 1
 * `Int` object - the number itself
 * `Exception` objects - 240
+* `InvalidCommandLineArguments` exception - 2
 * `FullBox` object - 0
 * `EmptyBox` object - 1
 * `Success` object - 0
