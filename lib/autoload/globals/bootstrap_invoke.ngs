@@ -86,10 +86,11 @@ F bootstrap_invoke(namespace:Namespace, argv:Arr, invocation:Arr, top_level=fals
 doc Fields shown by exception_specific_message()
 F print_exception_skip_fields(e:InvalidCommandLineArguments) super(e) + %[message reasons invocation subcommand subcommands]
 
-doc Print InvalidCommandLineArguments to stderr: the message only
-F print_exception(e:InvalidCommandLineArguments) {
+doc Print InvalidCommandLineArguments: the message only
+F print_exception(e:InvalidCommandLineArguments, level:Int = 0, parent:Exception = null, echo=echo(stdlib_error_fd, X)) {
 	guard not(ENV.get('NGS_EXIT_BACKTRACE', '0').decode(Bool))
-	echo(stdlib_error_fd, exception_specific_message(e))
+	guard level == 0
+	echo(exception_specific_message(e))
 }
 
 doc %RET - Always 2
@@ -111,3 +112,4 @@ TEST n = ns { F db() 2; F up() 3 }; e = try bootstrap_invoke(n, [], ['./t.ngs', 
 TEST p = $(ok:2 ${ORIG_ARGV[0]} -e 'F main(n:Int) 1' abc 2>${true}).processes[0]; assert(p.stderr, /^Command line arguments are invalid:\n.*\n    N: 'abc' is not Int\n$/, 'uncaught: the message only, exit code 2'); true
 TEST n = ns { F main() 1; F db() 2 }; e = try bootstrap_invoke(n, ['x'], ['./t.ngs']) catch(e:InvalidCommandLineArguments) e; assert(e.reasons.len(), 1, 'main failing only on the subcommand word is left out'); true
 TEST n = ns { F main() 1 }; e = try bootstrap_invoke(n, ['x'], ['./t.ngs']) catch(e:InvalidCommandLineArguments) e; assert(e.reasons.len(), 1, 'main without subcommands keeps its reason'); true
+TEST e = try bootstrap_invoke(F main(n:Int) 1, ['abc'], ['t.ngs']) catch(e:InvalidCommandLineArguments) e; out = []; print_exception(e, echo=out.push(X)); assert(out[0].Arr(), [/^Command line arguments are invalid/, '  t.ngs N', /abc/], 'print_exception(e, echo=...) prints the message only'); true
