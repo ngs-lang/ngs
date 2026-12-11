@@ -18,6 +18,7 @@
 * Invalid command line arguments print only the reasons and exit with code 2
 * Fix a multi-line exception message breaking the uncaught exception box
 * Fix `myip()` - now uses `https://checkip.amazonaws.com`
+* Fix `fork()` child aborting when it allocates over 10 MB or loads code
 * Fix `FieldNotFound` from `.(c_sockaddr, Str)`, `.(c_sockaddr_un, Str)` and `.(c_sockaddr_in, Str)` having no `backtrace`
 * Fix segfault in `pmap()`, `ptimes()` and `parallel()` under load
 * Fix memory corruption in `push()` after `arr[range] = other_arr`

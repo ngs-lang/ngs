@@ -23,11 +23,6 @@ add_definitions(-D_XOPEN_SOURCE=700 -D_DARWIN_C_SOURCE=1 -D_DEFAULT_SOURCE=1 -D_
 # NGS uses 8-bit code unit consistently
 add_definitions(-DPCRE2_CODE_UNIT_WIDTH=8)
 
-# This is workaround for boehm GC library bug or NGS usage of it
-# which cases sporadic SIGSEGV and other issues after fork() in child process.
-# Use test-gc.ngs to determine if you can remove this setting (test on MacOS and Linux).
-add_definitions(-DNGS_STUPID_MALLOC_AFTER_FORK)
-
 pkg_search_module(JSONC REQUIRED json-c)
 pkg_search_module(LIBFFI REQUIRED libffi)
 pkg_search_module(LIBGC REQUIRED bdw-gc-threaded bdw-gc)
@@ -45,7 +40,7 @@ add_executable(ngs
 	ngs.c
 	syntax.include syntax.auto.h
 	pcre_constants.include errno.include
-	obj.c vm.c compile.c debug.c ast.c malloc.c decompile.c
+	obj.c vm.c compile.c debug.c ast.c decompile.c
 	stdlib.ngs.h
 )
 

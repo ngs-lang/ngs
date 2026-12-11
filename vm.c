@@ -1297,17 +1297,7 @@ METHOD_RESULT native_join_arr_str EXT_METHOD_PARAMS {
 
 METHOD_RESULT native_copy_arr METHOD_PARAMS { METHOD_RETURN(make_array_with_values(OBJ_LEN(argv[0]), ARRAY_ITEMS(argv[0]))); }
 
-METHOD_RESULT native_c_fork METHOD_PARAMS {
-	(void) argv;
-	pid_t pid;
-	pid = fork();
-	SAVE_C_ERRNO();
-	if(pid == 0) {
-		// Child
-		NGS_NOTIFY_MALLOC_ABOUT_FORK();
-	}
-	METHOD_RETURN(MAKE_INT(pid));
-}
+METHOD_RESULT native_c_fork METHOD_PARAMS { (void) argv; METHOD_RETURN_C_INT(fork()); }
 
 METHOD_RESULT native_c_waitpid METHOD_PARAMS {
 	VALUE ret;

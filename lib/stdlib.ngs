@@ -7448,14 +7448,12 @@ section "exec()" {
 # --- $() ---
 
 F fork() {
-	global exit_hook
-	child_exit_hook = exit_hook.filter({ B.meta() =~ {'keep_after_fork': true} })
 	pid = c_fork()
 	pid == -1 throws ProcessFail("Could not spawn a process").set('cause', CError("Failed to fork()"))
 	debug("process", "PID after fork: $pid")
 	if pid == 0 section "child" {
-		# #618 - filter() in child was causing out-of-memory, hence, filter() is now before c_fork()
-		exit_hook = child_exit_hook
+		global exit_hook
+		exit_hook .= filter({ B.meta() =~ {'keep_after_fork': true} })
 	}
 	pid
 }

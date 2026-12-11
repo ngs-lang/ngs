@@ -127,7 +127,7 @@ static void ngs_pcre2_free(void *ptr, void *data) {
 int main(int argc, char **argv)
 {
 	ast_node *tree = NULL;
-	VM vm;
+	VM *vm;
 	CTX ctx;
 	char *bytecode;
 	size_t len;
@@ -191,19 +191,22 @@ int main(int argc, char **argv)
 
 	// TODO: use native_... methods to load and run the code
 	COMPILATION_RESULT *r = compile(tree, source_file_name);
-	vm_init(&vm, argc, argv);
-	set_global(&vm, "BOOTSTRAP_FILE", make_string(source_file_name));
+	// Uncollectable: stays a GC root in a child forked from a non-main thread, where main()'s stack is not scanned
+	vm = NGS_MALLOC_UNCOLLECTABLE(sizeof(*vm));
+	assert(vm);
+	vm_init(vm, argc, argv);
+	set_global(vm, "BOOTSTRAP_FILE", make_string(source_file_name));
 	ctx_init(&ctx);
-	ip = vm_load_bytecode(&vm, r->bytecode);
+	ip = vm_load_bytecode(vm, r->bytecode);
 	closure = make_closure_obj(ip, 0, 0, 0, 0, 0, NULL, NULL);
-	mr = vm_call(&vm, &ctx, &result, closure, 0, NULL);
+	mr = vm_call(vm, &ctx, &result, closure, 0, NULL);
 	if(mr == METHOD_OK) {
 		return 0;
 	}
 	if(mr == METHOD_EXCEPTION) {
-		if(obj_is_of_type(&vm, result, vm.Exception)) {
+		if(obj_is_of_type(vm, result, vm->Exception)) {
 			fprintf(stderr, "========= Uncaught exception of type '%s' =========\n", obj_to_cstring(NGS_TYPE_NAME(NORMAL_TYPE_INSTANCE_TYPE(result))));
-			print_exception(&vm, result);
+			print_exception(vm, result);
 		} else {
 			dump_titled(stderr, "Uncaught exception", result);
 		}
