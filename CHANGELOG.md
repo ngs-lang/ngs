@@ -10,6 +10,7 @@
 * Add `CommandLineUsage(UserDefinedMethod)` - command line usage of a method
 * Add `code(Not)` and `code(SubSeq)` - NGS code for `Not`, `Pfx`, `Sfx` and `Ifx` patterns
 * Add `print_exception_skip_fields(Exception)` - fields `print_exception()` does not list under Info
+* Add `--help`/`-h` for scripts
 
 ### Fixes and improvements
 * Show why the command line arguments are invalid

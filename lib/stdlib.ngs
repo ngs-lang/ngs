@@ -9717,6 +9717,7 @@ section "Loading code" {
 		_global_name_to_autoload_file = %{
 			CommandLineUsage    ArgvMatcher
 			NamespaceUsage      ArgvMatcher
+			CommandLineHelp     ArgvMatcher
 
 			InMemoryCache       Cache
 			OnDiskCache         Cache
@@ -9739,6 +9740,7 @@ section "Loading code" {
 			URN                 URI
 
 			InvalidCommandLineArguments bootstrap_invoke
+			bootstrap_invoke_or_help    bootstrap_invoke
 
 			bind                net
 			getsockname         net
@@ -10040,7 +10042,7 @@ section "Bootstrap" {
 
 			result = econd {
 				result is Namespace {
-					bootstrap_invoke(result, ARGV, invocation, true)
+					bootstrap_invoke_or_help(result, ARGV, invocation, true)
 				}
 				main is MultiMethod {
 					F in_main_file(m) m.ip().resolve_instruction_pointer().file == fname
@@ -10050,13 +10052,13 @@ section "Bootstrap" {
 						warn("'main' method was defined in non-main file. That is probably a bug. Continuing anyway.")
 					}
 					if m {
-						bootstrap_invoke(m, ARGV, invocation)
+						bootstrap_invoke_or_help(m, ARGV, invocation)
 					} else {
 						result
 					}
 				}
 				main is Fun {
-					bootstrap_invoke(main, ARGV, invocation)
+					bootstrap_invoke_or_help(main, ARGV, invocation)
 				}
 				true {
 					throw MainFail("'main' must be a Namespace, MultiMethod or a Fun, not ${main.Type().name}").set('value', main)

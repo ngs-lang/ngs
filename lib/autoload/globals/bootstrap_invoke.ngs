@@ -83,6 +83,39 @@ F bootstrap_invoke(namespace:Namespace, argv:Arr, invocation:Arr, top_level=fals
 	bootstrap_invoke(target, a, invocation + [subcommand]).tap(echo_cli)
 }
 
+doc Internal method. Please do not use.
+doc %STATUS - internal
+doc Run bootstrap_invoke(). When the arguments are invalid and the first or the last one is --help or -h, print the help of the subcommand that the leading arguments name.
+doc Called by bootstrapper.
+F bootstrap_invoke_or_help(callable:AnyOf(Fun, Namespace), argv:Arr, invocation:Arr, *rest) {
+	try {
+		bootstrap_invoke(callable, argv, invocation, *rest)
+	} catch(e:InvalidCommandLineArguments) {
+		HELP_SWITCH = AnyOf('--help', '-h')
+		argv_without_help = argv.copy()
+		guard argv_without_help
+		cond {
+			argv_without_help[0] ~ HELP_SWITCH  argv_without_help.shift()
+			argv_without_help[-1] ~ HELP_SWITCH argv_without_help.pop()
+			true                                guard false
+		}
+		# Arguments up to the first method are the subcommand path, the rest are its arguments
+		target = callable
+		path = []
+		for arg in argv_without_help {
+			if target is not Namespace {
+				break
+			}
+			target = target.get(arg)
+			subcommand = (target is Namespace) or (target is Fun and target is not Type)
+			guard subcommand
+			path.push(arg)
+		}
+		echo(CommandLineHelp(target, invocation + path).Lines())
+		null
+	}
+}
+
 doc Fields shown by exception_specific_message()
 F print_exception_skip_fields(e:InvalidCommandLineArguments) super(e) + %[message reasons invocation subcommand subcommands]
 
@@ -113,3 +146,7 @@ TEST p = $(ok:2 ${ORIG_ARGV[0]} -e 'F main(n:Int) 1' abc 2>${true}).processes[0]
 TEST n = ns { F main() 1; F db() 2 }; e = try bootstrap_invoke(n, ['x'], ['./t.ngs']) catch(e:InvalidCommandLineArguments) e; assert(e.reasons.len(), 1, 'main failing only on the subcommand word is left out'); true
 TEST n = ns { F main() 1 }; e = try bootstrap_invoke(n, ['x'], ['./t.ngs']) catch(e:InvalidCommandLineArguments) e; assert(e.reasons.len(), 1, 'main without subcommands keeps its reason'); true
 TEST e = try bootstrap_invoke(F main(n:Int) 1, ['abc'], ['t.ngs']) catch(e:InvalidCommandLineArguments) e; out = []; print_exception(e, echo=out.push(X)); assert(out[0].Arr(), [/^Command line arguments are invalid/, '  t.ngs N', /abc/], 'print_exception(e, echo=...) prints the message only'); true
+TEST p = $(${ORIG_ARGV[0]} -e "doc Count things\nF main(n:Int) 1" --help); assert(p.Str(), /Count things/, '--help shows main'); true
+TEST p = $(${ORIG_ARGV[0]} -e 'ns { F a() 1; db = ns { F migrate() 2 } }' db --help); assert(p.Str(), /migrate/, '--help after the subcommand path'); true
+TEST p = $(${ORIG_ARGV[0]} -e "doc Count things\nF main(n:Int) 1" 5 --help); assert(p.Str(), /Count things/, 'arguments before --help'); true
+TEST p = $(${ORIG_ARGV[0]} -e 'ns { F a() 1; db = ns { F migrate() 2 } }' --help db); assert(p.Str(), /migrate/, '--help before the subcommand path'); true

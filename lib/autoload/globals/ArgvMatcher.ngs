@@ -1,6 +1,6 @@
 ns {
 
-	global ArgvMatcher, init, (~), ParamsMatchY, ParamsMatchN, SwitchParseFail, CommandLineUsage, NamespaceUsage, Str
+	global ArgvMatcher, init, (~), ParamsMatchY, ParamsMatchN, SwitchParseFail, CommandLineUsage, NamespaceUsage, CommandLineHelp, Lines, Str
 
 	type _MatchedParam(FullBox)
 	type _UnmatchedParam(EmptyBox)
@@ -222,6 +222,42 @@ ns {
 	F init(u:NamespaceUsage, ns:Namespace) u.namespace = ns
 	F CommandLineUsage(ns:Namespace) NamespaceUsage(ns)
 	F Str(u:NamespaceUsage) 'SUBCOMMAND ...'
+
+	# --- Help ---
+
+	doc Command line help of a method or a namespace
+	type CommandLineHelp
+
+	doc invocation - How the program was invoked, e.g. ['./tool.ngs', 'db']
+	doc %EX - CommandLineHelp(F(n:Int) 7, ['./t.ngs']).Lines()  # Lines: './t.ngs N', '  (undocumented)'
+	F init(h:CommandLineHelp, callable:AnyOf(Fun, Namespace), invocation:Arr) {
+		h.callable = callable
+		h.invocation = invocation
+	}
+
+	F _help_entries(f:Fun, words:Arr) []
+	F _help_entries(m:UserDefinedMethod, words:Arr) {
+		doc_lines = (m.meta().doc or {}).map(F(key, lines) "  ${key +? ' - '}" + lines).flatten()
+		[[(words + [CommandLineUsage(m).Str()]).filter().join(' ')] + (doc_lines or ['  (undocumented)'])]
+	}
+	F _help_entries(mm:MultiMethod, words:Arr) mm.Arr().flat_map(_help_entries(X, words))
+	F _help_entries(ns:Namespace, words:Arr) [[(words + [CommandLineUsage(ns).Str()]).join(' ')]]
+
+	F _help(f:Fun, invocation:Arr) _help_entries(f, invocation)
+	F _help(ns:Namespace, invocation:Arr) {
+		main_entries = if ns.get('main') is Fun then _help_entries(ns.main, invocation) else []
+		g = globals()
+		# A global extended in the namespace (global init) is not a subcommand
+		members = ns.filterv(AnyOf(Fun, Namespace)).rejectv(Type).rejectk('main').reject(F(name, x) g.get(name) === x).sortk()
+		main_entries + members.map(F(name, x) _help_entries(x, [name])).flatten()
+	}
+
+	doc %RET - Each entry: the usage line and the doc lines. A blank line between entries.
+	F Lines(h:CommandLineHelp) Lines(_help(h.callable, h.invocation).intersperse(['']).flatten())
+
+	TEST n = ns { F main(x:Int) 1; F add(name) 2 }; assert(CommandLineHelp(n, ['./t.ngs']).Lines().Arr().join('\n'), /(?s)t\.ngs.*add/, 'main first'); true
+	TEST n = ns { global init; type T; F init(t:T) 1; F add(name) 2 }; assert(CommandLineHelp(n, ['./t.ngs']).Lines().Arr().join('\n'), Not(/init/), 'a global extended in the namespace is hidden'); true
+	TEST n = ns { db = ns { F migrate() 4 } }; text = CommandLineHelp(n, ['./t.ngs']).Lines().Arr().join('\n'); assert(text, /db/, 'nested namespace listed'); assert(text, Not(/migrate/), 'nested namespace members not listed'); true
 
 	TEST ArgvMatcher; (["--b", "B", "A", "C"] ~ F(a,b,c) 7).args == %[A B C]
 	TEST ArgvMatcher; (["--b", "B", "A", "C", "D"] ~ F(a,b,c) 7) is ParamsMatchN
