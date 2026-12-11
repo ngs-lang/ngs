@@ -1358,7 +1358,7 @@ COMPILATION_RESULT *compile(ast_node *node, char *source_file_name) {
 	char *buf = NGS_MALLOC_ATOMIC(COMPILE_INITIAL_BUF_SIZE);
 	size_t main_allocated = COMPILE_INITIAL_BUF_SIZE;
 	size_t l;
-	COMPILATION_RESULT *ret = NGS_MALLOC_ATOMIC(sizeof(*ret));
+	COMPILATION_RESULT *ret = NGS_MALLOC(sizeof(*ret));
 	assert(ret);
 	COMPILATION_CONTEXT ctx;
 	BYTECODE_HANDLE *bytecode;
