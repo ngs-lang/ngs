@@ -22,6 +22,7 @@
 * Fix `FieldNotFound` from `.(c_sockaddr, Str)`, `.(c_sockaddr_un, Str)` and `.(c_sockaddr_in, Str)` having no `backtrace`
 * Fix segfault in `pmap()`, `ptimes()` and `parallel()` under load
 * Fix memory corruption in `push()` after `arr[range] = other_arr`
+* Fix `meta()` of `c_sockaddr`, `c_sockaddr_un` and `c_sockaddr_in` getting corrupted
 * Fix arguments matching when a switch is not followed by its value
 * Fix call arguments without a separator between them parsing as separate arguments (`f(1"x")`)
 * Fix `Hash(Box)` (and therefore `Str(Box)` and `inspect(Box)`)

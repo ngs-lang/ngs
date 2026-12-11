@@ -1158,7 +1158,6 @@ VALUE make_backtrace(VM *vm, CTX *ctx) {
 VALUE make_pthread() {
 	VALUE v;
 	PTHREAD_OBJECT *p;
-	// TODO: NGS_MALLOC_ATOMIC maybe?
 	p = NGS_MALLOC(sizeof(*p));
 	p->base.type.num = T_PTHREAD;
 	SET_OBJ(v, p);
@@ -1177,7 +1176,6 @@ VALUE make_pthread_attr() {
 VALUE make_pthread_mutex() {
 	VALUE v;
 	PTHREADMUTEX_OBJECT *pm;
-	// TODO: NGS_MALLOC_ATOMIC maybe?
 	pm = NGS_MALLOC(sizeof(*pm));
 	pm->base.type.num = T_PTHREADMUTEX;
 	SET_OBJ(v, pm);
@@ -1196,7 +1194,6 @@ VALUE make_pthread_mutexattr() {
 VALUE make_pthread_cond() {
 	VALUE v;
 	PTHREADCOND_OBJECT *pc;
-	// TODO: NGS_MALLOC_ATOMIC maybe?
 	pc = NGS_MALLOC(sizeof(*pc));
 	pc->base.type.num = T_PTHREADCOND;
 	SET_OBJ(v, pc);
@@ -1206,7 +1203,6 @@ VALUE make_pthread_cond() {
 VALUE make_ffi_type(ffi_type *t) {
 	VALUE v;
 	FFI_TYPE_OBJECT *tmp;
-	// TODO: NGS_MALLOC_ATOMIC maybe?
 	tmp = NGS_MALLOC(sizeof(*tmp));
 	tmp->base.type.num = T_FFI_TYPE;
 	SET_OBJ(v, tmp);
@@ -1217,7 +1213,6 @@ VALUE make_ffi_type(ffi_type *t) {
 VALUE make_ffi_cif() {
 	VALUE v;
 	FFI_CIF_OBJECT *tmp;
-	// TODO: NGS_MALLOC_ATOMIC maybe?
 	tmp = NGS_MALLOC(sizeof(*tmp));
 	tmp->base.type.num = T_FFI_CIF;
 	SET_OBJ(v, tmp);
@@ -1259,7 +1254,7 @@ VALUE make_FTSENT(VALUE ftsp, FTSENT *ent) {
 VALUE make_sockaddr() {
 	VALUE v;
 	SOCKADDR_OBJECT *sa;
-	sa = NGS_MALLOC_ATOMIC(sizeof(*sa));
+	sa = NGS_MALLOC(sizeof(*sa));
 	memset(&sa->val, 0, sizeof(sa->val));
 	sa->base.type.num = T_SOCKADDR;
 	SET_OBJ(v, sa);
@@ -1269,7 +1264,7 @@ VALUE make_sockaddr() {
 VALUE make_sockaddr_un() {
 	VALUE v;
 	SOCKADDR_UN_OBJECT *sa;
-	sa = NGS_MALLOC_ATOMIC(sizeof(*sa));
+	sa = NGS_MALLOC(sizeof(*sa));
 	memset(&sa->val, 0, sizeof(sa->val));
 	sa->base.type.num = T_SOCKADDR_UN;
 	SET_OBJ(v, sa);
@@ -1279,7 +1274,7 @@ VALUE make_sockaddr_un() {
 VALUE make_sockaddr_in() {
 	VALUE v;
 	SOCKADDR_IN_OBJECT *sa;
-	sa = NGS_MALLOC_ATOMIC(sizeof(*sa));
+	sa = NGS_MALLOC(sizeof(*sa));
 	memset(&sa->val, 0, sizeof(sa->val));
 	sa->base.type.num = T_SOCKADDR_IN;
 	SET_OBJ(v, sa);
