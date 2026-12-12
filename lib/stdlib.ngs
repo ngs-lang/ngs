@@ -6371,8 +6371,8 @@ section "Path" {
 	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(touch "${d}/sub/f"); $(ln -s sub "${d}/l"); [false, true].map({ "${d}/l/f" in dir(d.path, recursive=true, follow_symlinks=A).path }) =~ [false, true]
 	TEST d = TmpDir(); { dir("${d}/nx", recursive=true) }.assert(DirFail).errno == C_ENOENT
 	TEST t = TmpFile(); { dir(t.path, recursive=true) }.assert(DirFail).errno == C_ENOTDIR
-	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(chmod 0 "${d}/sub"); (`id -u`.trim() == '0') or ({ dir(d.path, recursive=true) }.assert(DirFail).dirname == "${d}/sub")
-	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(chmod 0 "${d}/sub"); (`id -u`.trim() == '0') or ({ dir("${d}/sub", recursive=true) }.assert(DirFail).errno == C_EACCES)
+	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(chmod 0 "${d}/sub"); r = (`id -u`.trim() == '0') or ({ dir(d.path, recursive=true) }.assert(DirFail).dirname == "${d}/sub"); $(chmod 755 "${d}/sub"); r
+	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(chmod 0 "${d}/sub"); r = (`id -u`.trim() == '0') or ({ dir("${d}/sub", recursive=true) }.assert(DirFail).errno == C_EACCES); $(chmod 755 "${d}/sub"); r
 	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(touch "${d}/sub/f"); $(ln -s sub "${d}/l"); dir("${d}/l", recursive=true).path =~ ["${d}/l/f"]
 	# sub/f cannot be stat()ed (C_FTS_NS) but is listed, as by dir()
 	TEST d = TmpDir(); $(mkdir "${d}/sub"); $(touch "${d}/sub/f"); $(chmod 444 "${d}/sub"); r = dir(d.path, recursive=true).path; $(chmod 755 "${d}/sub"); "${d}/sub/f" in r
