@@ -1,6 +1,6 @@
 #ifndef VERSION_H
 #define VERSION_H
 
-#define NGS_VERSION "0.3.1"
+#define NGS_VERSION "0.3.2-alpha"
 
 #endif // VERSION_H
