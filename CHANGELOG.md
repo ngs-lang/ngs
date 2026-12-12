@@ -1,4 +1,4 @@
-## (UNRELEASED) Version 0.3.1
+## 2026-12-12 Version 0.3.1
 
 ### New features
 * Add `c_fts_open(path_argv, options)`, `c_fts_open(path_argv, options, compar)`, `c_fts_read(ftsp)`, `c_fts_set(ftsp, f, instr)`, `c_fts_close(ftsp)`, `C_FTSENT` fields and `C_FTS_*` - FTS(3)
