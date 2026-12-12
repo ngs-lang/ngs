@@ -15,11 +15,11 @@
         },
         {
           "name": "support.type.ngs",
-          "match": "\\b(?:CError|CLib|CSym|C_DIR|CallFail|Capture|CdFail|CharDevice|CleanupPolicy|CollectingPipeFromChildToParentProcess|Command|CommandRedir|CommandsPipe|CommandsPipeline|CompileFail|Cond|ConstIter)\\b"
+          "match": "\\b(?:CError|CLib|CSym|C_DIR|C_FTS|C_FTSENT|CallFail|Capture|CdFail|CharDevice|CleanupPolicy|CollectingPipeFromChildToParentProcess|Command|CommandLineHelp|CommandLineUsage|CommandRedir|CommandsPipe|CommandsPipeline|CompileFail|Cond|ConstIter)\\b"
         },
         {
           "name": "support.type.ngs",
-          "match": "\\b(?:DecodeFail|DecodeHints|Deep|DeepCopyable|DelimStr|DeprecatedTopLevelHashlike|Diff|Dir|DirFail|DivisionByZero|DlopenFail|DontKnowHowToCall|Duration|DynVar)\\b"
+          "match": "\\b(?:DecodeFail|DecodeHints|Deep|DeepCopyable|DelimStr|DeprecatedTopLevelHashlike|Diff|Dir|DirEntry|DirFail|DivisionByZero|DlopenFail|DontKnowHowToCall|Duration|DynVar)\\b"
         },
         {
           "name": "support.type.ngs",
@@ -27,11 +27,11 @@
         },
         {
           "name": "support.type.ngs",
-          "match": "\\b(?:FFI|Failure|FailuresException|FatalError|FieldNotFound|FifoFile|File|FileIOFail|FilterIter|FullBox|Fun|FunIter)\\b"
+          "match": "\\b(?:FFI|Failure|FailuresException|FatalError|FieldNotFound|FifoFile|File|FileIOFail|FilterIter|FnmatchFail|FullBox|Fun|FunIter)\\b"
         },
         {
           "name": "support.type.ngs",
-          "match": "\\b(?:GlobalNotFound)\\b"
+          "match": "\\b(?:Glob|GlobalNotFound)\\b"
         },
         {
           "name": "support.type.ngs",
@@ -59,7 +59,7 @@
         },
         {
           "name": "support.type.ngs",
-          "match": "\\b(?:NamedInstances|Namespace|NativeMethod|NgsStrComp|NgsStrCompExp|NgsStrCompImm|NgsStrCompSplatExp|NoData|NoEmptyInit|NoNext|NoTerminal|NormalExit|NormalType|NormalTypeConstructor|NormalTypeInstance|Not|NotImplemented|Null|Num|NumRange)\\b"
+          "match": "\\b(?:NamedInstances|Namespace|NamespaceUsage|NativeMethod|NgsStrComp|NgsStrCompExp|NgsStrCompImm|NgsStrCompSplatExp|NoData|NoEmptyInit|NoNext|NoTerminal|NormalExit|NormalType|NormalTypeConstructor|NormalTypeInstance|Not|NotImplemented|Null|Num|NumRange)\\b"
         },
         {
           "name": "support.type.ngs",
@@ -83,7 +83,7 @@
         },
         {
           "name": "support.type.ngs",
-          "match": "\\b(?:Table|Terminal|Test|TestFail|TestMessage|TestsResults|Thread|ThreadFail|ThreadedExecutor|Threads|Time|TimeFail|TmpDir|TmpFile|TmpFsObj|TmuxTerminal|TrContext|TrFail|TrTopLevelSkipFail|Transformed|TtyCheckFail|Type)\\b"
+          "match": "\\b(?:Table|Terminal|Test|TestFail|TestLoadFail|TestMessage|TestRun|TestsResults|Thread|ThreadFail|ThreadedExecutor|Threads|Time|TimeFail|TmpDir|TmpFile|TmpFsObj|TmuxTerminal|TrContext|TrFail|TrTopLevelSkipFail|Transformed|TtyCheckFail|Type)\\b"
         },
         {
           "name": "support.type.ngs",
@@ -139,11 +139,11 @@
         },
         {
           "name": "support.function.ngs",
-          "match": "\\b(?:band|basename|before_first|before_last|bind|block|bootstrap|bootstrap_exception_catch_wrapper|bootstrap_invoke|bootstrap_print_compilation_warnings|bootstrap_try_method|bor|bxor)\\b(?=[ \\t]*\\()"
+          "match": "\\b(?:band|basename|before_first|before_last|bind|block|bootstrap|bootstrap_exception_catch_wrapper|bootstrap_invoke|bootstrap_invoke_or_help|bootstrap_print_compilation_warnings|bootstrap_try_method|bor|bxor)\\b(?=[ \\t]*\\()"
         },
         {
           "name": "support.function.ngs",
-          "match": "\\b(?:c_accept|c_access|c_bind|c_chdir|c_close|c_closedir|c_connect|c_dlopen|c_dup2|c_errno|c_execve|c_exit|c_fcntl|c_ffi_call|c_ffi_prep_cif|c_fork|c_fstat|c_getpid|c_getppid|c_getsockname|c_getsockopt|c_gettimeofday|c_gmtime|c_isatty|c_kill|c_listen|c_localtime|c_lseek|c_lstat|c_mktime|c_nanosleep|c_open|c_opendir|c_pcre2_compile|c_pcre2_match|c_pipe|c_poll|c_pow|c_pthread_attr_init|c_pthread_cond_broadcast|c_pthread_cond_destroy|c_pthread_cond_init|c_pthread_cond_signal|c_pthread_cond_wait|c_pthread_create|c_pthread_join|c_pthread_mutex_init|c_pthread_mutex_lock|c_pthread_mutex_unlock|c_pthread_mutexattr_init|c_pthread_mutexattr_settype|c_pthread_self|c_read|c_readdir|c_realpath|c_recvfrom|c_send|c_socket|c_stat|c_strcasecmp|c_strcmp|c_strerror|c_strftime|c_strptime|c_sysconf|c_time|c_waitid|c_waitpid|c_write|cached|calculate_num_cols_to_show|call|can|ceil|cell_display_width|chdir|child_fd|chr|close|close_reading_end|close_writing_end|code|collector|column|columns|compile|compute_status|config|connect|converge|copy|count|create|created)\\b(?=[ \\t]*\\()"
+          "match": "\\b(?:c_accept|c_access|c_bind|c_chdir|c_close|c_closedir|c_connect|c_dlopen|c_dup2|c_errno|c_execve|c_exit|c_fcntl|c_ffi_call|c_ffi_prep_cif|c_fnmatch|c_fork|c_fstat|c_fts_close|c_fts_open|c_fts_read|c_fts_set|c_getpid|c_getppid|c_getsockname|c_getsockopt|c_gettimeofday|c_gmtime|c_isatty|c_kill|c_listen|c_localtime|c_lseek|c_lstat|c_mktime|c_nanosleep|c_open|c_opendir|c_pcre2_compile|c_pcre2_match|c_pipe|c_poll|c_pow|c_pthread_attr_init|c_pthread_cond_broadcast|c_pthread_cond_destroy|c_pthread_cond_init|c_pthread_cond_signal|c_pthread_cond_wait|c_pthread_create|c_pthread_join|c_pthread_mutex_init|c_pthread_mutex_lock|c_pthread_mutex_unlock|c_pthread_mutexattr_init|c_pthread_mutexattr_settype|c_pthread_self|c_read|c_readdir|c_realpath|c_recvfrom|c_send|c_socket|c_stat|c_strcasecmp|c_strcmp|c_strerror|c_strftime|c_strptime|c_sysconf|c_time|c_waitid|c_waitpid|c_write|cached|calculate_num_cols_to_show|call|can|ceil|cell_display_width|chdir|child_fd|chr|close|close_reading_end|close_writing_end|code|collector|column|columns|compile|compute_status|config|connect|converge|copy|count|create|created)\\b(?=[ \\t]*\\()"
         },
         {
           "name": "support.function.ngs",
@@ -155,15 +155,15 @@
         },
         {
           "name": "support.function.ngs",
-          "match": "\\b(?:fetch|fields|filter|filterk|filtero|filterv|finally|find|find_if_needed|find_in_path|finished|finished_ok|fire|first|flat_map|flatten|floor|fork|framed)\\b(?=[ \\t]*\\()"
+          "match": "\\b(?:fetch|fields|filter|filterk|filtero|filterv|finally|find|find_if_needed|find_in_path|finished|finished_ok|fire|first|flat_map|flatten|floor|fnmatch|fork|framed)\\b(?=[ \\t]*\\()"
         },
         {
           "name": "support.function.ngs",
-          "match": "\\b(?:get|get_and_update|getsockname|getsockopt|glob|global_not_found_handler|globals|gmtime|group)\\b(?=[ \\t]*\\()"
+          "match": "\\b(?:get|get_and_update|getsockname|getsockopt|global_not_found_handler|globals|gmtime|group)\\b(?=[ \\t]*\\()"
         },
         {
           "name": "support.function.ngs",
-          "match": "\\b(?:handle|has|has_index|has_no|hash|hash_splat|human_type_name|hydrate)\\b(?=[ \\t]*\\()"
+          "match": "\\b(?:handle|has|has_index|has_no|has_session_status|hash|hash_splat|human_type_name|hydrate)\\b(?=[ \\t]*\\()"
         },
         {
           "name": "support.function.ngs",
@@ -179,7 +179,7 @@
         },
         {
           "name": "support.function.ngs",
-          "match": "\\b(?:last|latest|len|limit|lines|listen|ll_hash_entry_key|ll_hash_entry_next|ll_hash_entry_val|ll_hash_head|ll_hash_tail|ll_is_global_variable_defined|ll_maybe_wrap|ll_resolve_global_variable|ll_set_global_variable|ll_thread_local|load|localtime|log|lstat|lte)\\b(?=[ \\t]*\\()"
+          "match": "\\b(?:last|latest|len|limit|lines|listen|ll_hash_entry_key|ll_hash_entry_next|ll_hash_entry_val|ll_hash_head|ll_hash_tail|ll_is_global_variable_defined|ll_maybe_wrap|ll_resolve_global_variable|ll_set_global_variable|ll_thread_local|load|localtime|log|lower|lstat|lte)\\b(?=[ \\t]*\\()"
         },
         {
           "name": "support.function.ngs",
@@ -195,7 +195,7 @@
         },
         {
           "name": "support.function.ngs",
-          "match": "\\b(?:paginate|parallel|params|parent_fd|partial|partial_tail|partition|partitionk|partitionv|peach|peek|pfilter|pid|pmap|pop|pos|pow|ppid|print_exception|progress|ptimes|push|push_all)\\b(?=[ \\t]*\\()"
+          "match": "\\b(?:paginate|parallel|params|parent_fd|partial|partial_tail|partition|partitionk|partitionv|peach|peek|pfilter|pid|pmap|pop|pop_title|pos|pow|ppid|print_exception|print_exception_skip_fields|progress|ptimes|push|push_all|push_title)\\b(?=[ \\t]*\\()"
         },
         {
           "name": "support.function.ngs",
@@ -203,7 +203,7 @@
         },
         {
           "name": "support.function.ngs",
-          "match": "\\b(?:save_cursor|send|set|set_badge_format|set_last_path_element|set_scroll_area|set_user_var|shift|skip|sleep|socket|sort|sortk|sortv|specific|split|srand|starts_with|stat|status|stdlib_aws_straighten_tags|stdlib_split_on_delim|store|store_to|strftime|stty|subset|sum|sysconf)\\b(?=[ \\t]*\\()"
+          "match": "\\b(?:save_cursor|send|set|set_badge_format|set_last_path_element|set_scroll_area|set_session_status|set_title|set_user_var|shift|skip|sleep|socket|sort|sortk|sortv|specific|split|srand|starts_with|stat|status|stdlib_aws_straighten_tags|stdlib_split_on_delim|store|store_to|strftime|stty|subset|sum|sysconf)\\b(?=[ \\t]*\\()"
         },
         {
           "name": "support.function.ngs",
@@ -211,7 +211,7 @@
         },
         {
           "name": "support.function.ngs",
-          "match": "\\b(?:uniq|unshift|update|users_ids)\\b(?=[ \\t]*\\()"
+          "match": "\\b(?:uniq|unshift|update|upper|users_ids)\\b(?=[ \\t]*\\()"
         },
         {
           "name": "support.function.ngs",
@@ -219,7 +219,7 @@
         },
         {
           "name": "support.function.ngs",
-          "match": "\\b(?:wait|warn|when|width|without|words|write|write_csi|write_iterm_cmd|write_iterm_csi|write_st|write_to)\\b(?=[ \\t]*\\()"
+          "match": "\\b(?:wait|warn|when|width|without|words|write|write_csi|write_iterm_cmd|write_iterm_csi|write_osc|write_st|write_to)\\b(?=[ \\t]*\\()"
         },
         {
           "name": "support.function.ngs",
