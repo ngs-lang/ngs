@@ -52,7 +52,9 @@ ELSE()
 	message(STATUS "leg program not found, will download and build it")
 	ExternalProject_Add(
 		leg
-		URL https://www.piumarta.com/software/peg/peg-0.1.18.tar.gz
+		URL
+			https://deb.debian.org/debian/pool/main/p/peg/peg_0.1.20+really0.1.18.orig.tar.gz
+			https://www.piumarta.com/software/peg/peg-0.1.18.tar.gz
 		URL_HASH SHA1=2390bcf91299aa61c5fa93895151ffeb988357a5
 		CONFIGURE_COMMAND ""
 		BUILD_COMMAND make

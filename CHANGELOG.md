@@ -1,5 +1,8 @@
 ## (UNRELEASED) Version 0.3.2
 
+### Fixes and improvements
+* Fix build failing when `leg` is not installed and www.piumarta.com is unreachable
+
 ## 2026-12-12 Version 0.3.1
 
 ### New features
