@@ -7447,6 +7447,8 @@ section "exec()" {
 
 # --- $() ---
 
+doc Fork the process
+doc %RET - Int: the child's PID in the parent, 0 in the child
 F fork() {
 	pid = c_fork()
 	pid == -1 throws ProcessFail("Could not spawn a process").set('cause', CError("Failed to fork()"))
